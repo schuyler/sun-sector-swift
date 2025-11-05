@@ -35,7 +35,7 @@ With stubs in place, tests should compile and fail with either:
 ### 5. REVIEW TESTS (parallel)
 Launch both reviews simultaneously:
 - **Chico**: Review code quality of the tests
-- **Zeppo**: Verify tests match the specification and reference implementation, and confirm testing best practices are followed
+- **Zeppo**: Verify tests match the specification and reference implementation, and confirm testing best practices are followed. **In the prompt to Zeppo, instruct him to read `docs/testing.md` first for project structure and test organization.**
 
 ### 6. IMPLEMENT
 Write minimal code to make the tests pass (green phase of TDD).
@@ -45,7 +45,7 @@ Replace `fatalError()` stubs with actual implementations. Add any additional log
 ### 7. REVIEW IMPLEMENTATION (parallel)
 Launch both reviews simultaneously:
 - **Chico**: Review code quality of the implementation
-- **Zeppo**: Interpret test results and verify correctness (ensure results are appropriate, not mistaken or redundant)
+- **Zeppo**: Interpret test results and verify correctness (ensure results are appropriate, not mistaken or redundant). **In the prompt to Zeppo, instruct him to read `docs/testing.md` first for project structure and how to run tests.**
 
 ### 8. ITERATE
 Apply feedback from reviews. Any changes made based on feedback must be re-verified by Chico until you and Chico both agree the implementation is complete.
