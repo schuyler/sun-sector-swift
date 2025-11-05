@@ -21,21 +21,21 @@
 
 ## Phase 0: Project Setup
 
-- [ ] Verify Swift version is 5.9+ with `swift --version`
-- [ ] Create `Package.swift` with Swift 5.9+ tools version
-- [ ] Configure package targets (SunSector library, SunSectorTests test target)
-- [ ] Set platform requirements in Package.swift (iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+)
-- [ ] Create directory: `Sources/SunSector/`
-- [ ] Create directory: `Tests/SunSectorTests/`
-- [ ] Create `Sources/SunSector/View.swift` (empty file)
-- [ ] Create `Sources/SunSector/Math.swift` (empty file)
-- [ ] Add `README.md` with basic project description and reference to original library
-- [ ] Add `LICENSE.md` with 3-clause BSD license from original project
-- [ ] Create `.gitignore` for Swift projects (include .swiftpm, .build, etc.)
-- [ ] Initialize git repository
-- [ ] Verify package builds with `swift build`
-- [ ] Verify tests compile with `swift test` (expect no tests to run yet)
-- [ ] Verify package metadata with `swift package dump-package`
+- [x] Verify Swift version is 5.9+ with `swift --version` (6.0.2 ✓)
+- [x] Create `Package.swift` with Swift 5.9+ tools version
+- [x] Configure package targets (SunSector library, SunSectorTests test target)
+- [x] Set platform requirements in Package.swift (iOS 13+, macOS 10.15+, watchOS 6+, tvOS 13+)
+- [x] Create directory: `Sources/SunSector/`
+- [x] Create directory: `Tests/SunSectorTests/`
+- [x] Create `Sources/SunSector/View.swift` (empty file)
+- [x] Create `Sources/SunSector/Angles.swift` (renamed from Math.swift)
+- [x] Add `README.md` with basic project description and reference to original library
+- [x] Add `LICENSE.md` with 3-clause BSD license from original project
+- [x] Create `.gitignore` for Swift projects (include .swiftpm, .build, etc.)
+- [x] Initialize git repository
+- [x] Verify package builds with `swift build`
+- [x] Verify tests compile with `swift test` (expect no tests to run yet)
+- [x] Verify package metadata with `swift package dump-package`
 
 ---
 
