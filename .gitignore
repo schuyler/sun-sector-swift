@@ -1,0 +1,22 @@
+# Project-specific
+.claude/
+CLAUDE.md
+sun-sector/
+
+# Swift Package Manager
+.build/
+.swiftpm/
+Package.resolved
+
+# Xcode
+xcuserdata/
+*.xcworkspace
+*.xcodeproj/
+
+# macOS
+.DS_Store
+
+# Editor artifacts
+*~
+*.swp
+*.swo
