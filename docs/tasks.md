@@ -9,7 +9,7 @@
 **Port calculation validation tests from TypeScript, verify they fail**
 
 - [x] Create `Tests/SunSectorTests/AngleTests.swift` (empty file)
-- [ ] Create `Tests/SunSectorTests/ViewTests.swift` (empty file)
+- [x] Create `Tests/SunSectorTests/ViewTests.swift` (empty file)
 - [ ] Define `ExpectedPrecision` struct in `ViewTests.swift` with tolerance values from `sun-sector/tests/sun-sector.ts`
 - [ ] Port View calculation tests from `sun-sector/tests/sun-sector.ts` for "Hemphill, TX" location
 - [ ] Port View calculation tests for "Philadelphia, PA" location
