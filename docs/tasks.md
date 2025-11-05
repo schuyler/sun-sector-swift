@@ -8,7 +8,6 @@
 
 **Port calculation validation tests from TypeScript, verify they fail**
 
-- [x] Create `Tests/SunSectorTests/AngleTests.swift` (empty file)
 - [x] Create `Tests/SunSectorTests/ViewTests.swift` (empty file)
 - [x] Define `ExpectedPrecision` struct in `ViewTests.swift` with tolerance values from `sun-sector/tests/sun-sector.ts`
 - [x] Port View calculation tests from `sun-sector/tests/sun-sector.ts` for "Hemphill, TX" location
@@ -29,7 +28,7 @@
 - [ ] Create directory: `Sources/SunSector/`
 - [ ] Create directory: `Tests/SunSectorTests/`
 - [ ] Create `Sources/SunSector/View.swift` (empty file)
-- [ ] Create `Sources/SunSector/Angles.swift` (empty file)
+- [ ] Create `Sources/SunSector/Math.swift` (empty file)
 - [ ] Add `README.md` with basic project description and reference to original library
 - [ ] Add `LICENSE.md` with 3-clause BSD license from original project
 - [ ] Create `.gitignore` for Swift projects (include .swiftpm, .build, etc.)
@@ -40,50 +39,18 @@
 
 ---
 
-## Phase 1: Angle Types
+## Phase 1: Type Aliases and Math Utilities
 
-**Add Swift-specific tests, then implement to make tests pass**
-
-### Swift-Specific Tests
-- [ ] Add test for Degrees → Radians → Degrees round-trip conversion
-- [ ] Add test for Radians → Degrees → Radians round-trip conversion
-- [ ] Add test for angle conversions with edge cases (0, 180, 360, -180, negative values)
-- [ ] Add test for Degrees numeric operators (+, -, *, /)
-- [ ] Add test for Degrees Comparable conformance (sorting, <, >, etc.)
-- [ ] Add test for Degrees Equatable conformance
-- [ ] Add test for Degrees CustomStringConvertible output format
-- [ ] Add test for Radians CustomStringConvertible output format
-- [ ] Add test for Degrees ExpressibleByFloatLiteral and ExpressibleByIntegerLiteral
+**Simple type aliases and conversion functions**
 
 ### Implementation
-- [ ] Implement `Degrees` struct with `value: Double` property
-- [ ] Add `@frozen` attribute to Degrees
-- [ ] Implement Degrees `init(_ value: Double)` initializer
-- [ ] Implement Degrees `Sendable` conformance
-- [ ] Implement Degrees `Equatable` conformance
-- [ ] Implement Degrees `Hashable` conformance
-- [ ] Implement Degrees `Comparable` conformance with `<` operator
-- [ ] Implement Degrees `Codable` conformance
-- [ ] Implement Degrees `CustomStringConvertible` (format: "value°")
-- [ ] Implement Degrees `ExpressibleByFloatLiteral`
-- [ ] Implement Degrees `ExpressibleByIntegerLiteral`
-- [ ] Implement Degrees numeric operators: `+`, `-`, `*`, `/`
-- [ ] Implement Degrees `radians` computed property with conversion formula
-- [ ] Implement `Radians` struct with `value: Double` property
-- [ ] Add `@frozen` attribute to Radians
-- [ ] Implement Radians `init(_ value: Double)` initializer
-- [ ] Implement Radians protocol conformances (Sendable, Equatable, Hashable, Comparable, Codable)
-- [ ] Implement Radians `CustomStringConvertible` (format: "value rad")
-- [ ] Implement Radians `degrees` computed property with conversion formula
-- [ ] Implement type-safe math utilities: `sin`, `cos`, `tan` (Radians → Double)
-- [ ] Implement type-safe math utilities: `asin`, `acos`, `atan2` (Double → Radians)
+- [ ] Add `typealias Degrees = Double` to Math.swift
+- [ ] Add `typealias Radians = Double` to Math.swift
+- [ ] Add `typealias JulianDate = Double` to Math.swift
+- [ ] Implement `degreesToRadians(_ degrees: Degrees) -> Radians` function
+- [ ] Implement `radiansToDegrees(_ radians: Radians) -> Degrees` function
 - [ ] Implement `mod(_ m: Double, _ n: Double) -> Double` utility function
-- [ ] Verify Degrees round-trip conversion tests pass
-- [ ] Verify Degrees numeric operator tests pass
-- [ ] Verify Degrees protocol conformance tests pass (Equatable, Comparable, Codable, etc.)
-- [ ] Verify Radians protocol conformance tests pass
-- [ ] Verify angle edge case tests pass
-- [ ] Verify literal expression tests pass for Degrees
+- [ ] Verify package builds with `swift build`
 
 ---
 
@@ -101,10 +68,9 @@
 - [ ] Add test for unixTime matches Date.timeIntervalSince1970
 
 ### Implementation
-- [ ] Add `typealias JulianDate = Double` to Angles.swift or View.swift
 - [ ] Implement `View` struct with stored properties (latitude, longitude, date)
 - [ ] Add `@frozen` attribute to View
-- [ ] Implement View `init(latitude:longitude:at:)` with latitude validation precondition
+- [ ] Implement View `init(latitude:longitude:at:)` with latitude validation precondition (no wrapper type, just `Double`)
 - [ ] Add default parameter `at date: Date = Date()` to initializer
 - [ ] Implement `Sendable` conformance for View
 - [ ] Add private time conversion constants (msPerDay, unixEpochJulianDate, y2kJulianDate, terrestrialTime)
@@ -200,7 +166,7 @@
 - [ ] Verify ported equationOfTime tests pass for all three locations (Hemphill, Philadelphia, Kyiv)
 - [ ] Implement `solarTransit` private computed property (days since J2000 epoch)
 - [ ] Implement `horizonHourAngle` computed property using acos(-tan(latitude) * tan(declination))
-- [ ] Implement `hasSunriseSunset` computed property: returns abs(sin(declination.radians.value) / cos(latitude.radians.value)) <= 1.0
+- [ ] Implement `hasSunriseSunset` computed property: returns abs(sin(degreesToRadians(declination)) / cos(degreesToRadians(latitude))) <= 1.0
 - [ ] Verify `hasSunriseSunset` test passes for mid-latitude (should be true)
 - [ ] Verify `hasSunriseSunset` test passes for Arctic winter (should be false)
 - [ ] Verify `hasSunriseSunset` test passes for Arctic summer (should be false)
@@ -223,10 +189,8 @@
 **Add comprehensive test coverage**
 
 ### Round-Trip and Conversion Tests
-- [ ] Add parametric test: Degrees ↔ Radians conversions are reversible for range [-360, 360] by 15° steps
+- [ ] Add parametric test: degreesToRadians/radiansToDegrees conversions are reversible for range [-360, 360] by 15° steps
 - [ ] Add parametric test: Julian date ↔ Date conversions are reversible for date range (1970-2100)
-- [ ] Add test: Degrees Codable encoding/decoding round-trip
-- [ ] Add test: Radians Codable encoding/decoding round-trip
 
 ### Invariant Tests
 - [ ] Add invariant test: Noon is always highest elevation of the day (sample 24 hours at 1-hour intervals)
@@ -265,17 +229,13 @@
 
 **Add comprehensive documentation**
 
-### Type Documentation (Angles.swift)
-- [ ] Add DocC comment to `Degrees` struct with overview and usage example
-- [ ] Add DocC comment to `Degrees.value` property
-- [ ] Add DocC comment to `Degrees.radians` computed property with conversion formula
-- [ ] Add DocC comment to `Degrees.init(_:)` initializer
-- [ ] Add DocC comment to `Radians` struct with overview
-- [ ] Add DocC comment to `Radians.value` property
-- [ ] Add DocC comment to `Radians.degrees` computed property
-- [ ] Add DocC comment to `Radians.init(_:)` initializer
-- [ ] Add DocC comments to math utility functions: `sin`, `cos`, `tan`, `asin`, `acos`, `atan2`, `mod`
-- [ ] Add DocC comment explaining why these wrappers exist (type safety)
+### Type Documentation (Math.swift)
+- [ ] Add DocC comment to `Degrees` typealias explaining it represents angles in degrees
+- [ ] Add DocC comment to `Radians` typealias explaining it represents angles in radians
+- [ ] Add DocC comment to `JulianDate` typealias explaining it represents days since January 1, 4713 BCE
+- [ ] Add DocC comment to `degreesToRadians(_:)` function with formula
+- [ ] Add DocC comment to `radiansToDegrees(_:)` function with formula
+- [ ] Add DocC comment to `mod(_:_:)` function explaining its use in angle calculations
 
 ### View Type Documentation (View.swift)
 - [ ] Add DocC comment to `View` struct with overview, algorithm reference, and accuracy statement

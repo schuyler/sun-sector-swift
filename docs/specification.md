@@ -70,9 +70,9 @@ This is sufficient for most practical applications but not suited for high-preci
 
 **Rationale**: Immutable data with value semantics. The `.at()` method naturally returns new instances.
 
-**Type Safety**: Distinct `struct` types for `Degrees` and `Radians`
+**Angle Types**: Use `typealias` for `Degrees` and `Radians`
 
-**Rationale**: Compile-time safety preventing unit confusion without heavy syntax overhead.
+**Rationale**: Simple type aliases provide API clarity without wrapper overhead. Since we're porting tested code rather than developing from scratch, elaborate type safety is unnecessary.
 
 ### 3.6 Numeric Precision
 
@@ -117,131 +117,35 @@ SunSector/
 ├── Sources/
 │   └── SunSector/
 │       ├── View.swift                // Core View type and calculations
-│       ├── Angles.swift              // Degrees/Radians types and math utilities
+│       ├── Math.swift                // Math utilities and type aliases
 │       └── Documentation.docc/       // DocC catalog
 │           └── SunSector.md          // Module overview
 ├── Tests/
 │   └── SunSectorTests/
-│       ├── AngleTests.swift          // Angle type and math tests
 │       └── ViewTests.swift           // View calculation tests
 ├── Package.swift
 ├── README.md
 └── LICENSE.md
 ```
 
-**Rationale**: Consolidate into fewer files for easier navigation. The library is ~500 lines in TypeScript; 2-3 Swift files is sufficient.
+**Rationale**: Consolidate into fewer files for easier navigation. The library is ~500 lines in TypeScript; 2 Swift files is sufficient.
 
 ### 4.2 Type Definitions
 
-#### Angle Types (Angles.swift)
+#### Angle and Time Types (Math.swift)
 
 ```swift
-/// Represents an angle measured in degrees
-@frozen
-public struct Degrees: Sendable, Equatable, Hashable, Codable, Comparable {
-    public var value: Double
+/// Angle measured in degrees
+public typealias Degrees = Double
 
-    @inlinable
-    public init(_ value: Double) {
-        self.value = value
-    }
+/// Angle measured in radians
+public typealias Radians = Double
 
-    /// Convert to radians
-    @inlinable
-    public var radians: Radians {
-        Radians(value * .pi / 180.0)
-    }
-
-    // Comparable conformance
-    @inlinable
-    public static func < (lhs: Degrees, rhs: Degrees) -> Bool {
-        lhs.value < rhs.value
-    }
-
-    // Numeric operators
-    @inlinable
-    public static func + (lhs: Degrees, rhs: Degrees) -> Degrees {
-        Degrees(lhs.value + rhs.value)
-    }
-
-    @inlinable
-    public static func - (lhs: Degrees, rhs: Degrees) -> Degrees {
-        Degrees(lhs.value - rhs.value)
-    }
-
-    @inlinable
-    public static func * (lhs: Degrees, rhs: Double) -> Degrees {
-        Degrees(lhs.value * rhs)
-    }
-
-    @inlinable
-    public static func / (lhs: Degrees, rhs: Double) -> Degrees {
-        Degrees(lhs.value / rhs)
-    }
-}
-
-extension Degrees: CustomStringConvertible {
-    public var description: String {
-        "\(value)°"
-    }
-}
-
-extension Degrees: ExpressibleByFloatLiteral, ExpressibleByIntegerLiteral {
-    public init(floatLiteral value: Double) {
-        self.init(value)
-    }
-
-    public init(integerLiteral value: Int) {
-        self.init(Double(value))
-    }
-}
-
-/// Represents an angle measured in radians
-@frozen
-public struct Radians: Sendable, Equatable, Hashable, Codable, Comparable {
-    public var value: Double
-
-    @inlinable
-    public init(_ value: Double) {
-        self.value = value
-    }
-
-    /// Convert to degrees
-    @inlinable
-    public var degrees: Degrees {
-        Degrees(value * 180.0 / .pi)
-    }
-
-    // Comparable conformance
-    @inlinable
-    public static func < (lhs: Radians, rhs: Radians) -> Bool {
-        lhs.value < rhs.value
-    }
-}
-
-extension Radians: CustomStringConvertible {
-    public var description: String {
-        "\(value) rad"
-    }
-}
-```
-
-**Rationale**:
-- `@frozen`: Commits to ABI stability, allows performance optimizations
-- `@inlinable`: Enables optimizer to eliminate wrapper overhead
-- `Sendable`: Future-proof for Swift 6 concurrency
-- `Comparable`: Enables range checks and sorting
-- `CustomStringConvertible`: Better printing (`print(sun.azimuth)` outputs "126.17°")
-- `ExpressibleByFloatLiteral`: Convenience for literals (optional, used carefully)
-- Numeric operators: Natural arithmetic on angles
-
-#### Julian Date Type
-
-```swift
+/// Julian date (days since January 1, 4713 BCE)
 public typealias JulianDate = Double
 ```
 
-**Rationale**: Simple numeric type alias. No need for wrapper type.
+**Rationale**: Simple type aliases provide API clarity without overhead. Since we're porting tested code, elaborate type wrappers are unnecessary.
 
 ### 4.3 Core API
 
@@ -261,7 +165,7 @@ public struct View: Sendable {
     ///   - longitude: Longitude in decimal degrees (negative for west)
     ///   - date: Date and time for the calculation (defaults to current time)
     public init(latitude: Degrees, longitude: Degrees, at date: Date = Date()) {
-        precondition(latitude.value >= -90 && latitude.value <= 90,
+        precondition(latitude >= -90 && latitude <= 90,
                      "Latitude must be between -90° and 90°, got \(latitude)")
         self.latitude = latitude
         self.longitude = longitude
@@ -336,17 +240,20 @@ public struct View: Sendable {
 
 ### 4.4 Mathematical Utilities (Math.swift)
 
-Type-safe wrappers around Foundation math functions:
+Convenience functions and conversion utilities:
 
 ```swift
-public func sin(_ radians: Radians) -> Double
-public func cos(_ radians: Radians) -> Double
-public func tan(_ radians: Radians) -> Double
-public func asin(_ value: Double) -> Radians
-public func acos(_ value: Double) -> Radians
-public func atan2(y: Double, x: Double) -> Radians
+/// Convert degrees to radians
+public func degreesToRadians(_ degrees: Degrees) -> Radians
+
+/// Convert radians to degrees
+public func radiansToDegrees(_ radians: Radians) -> Degrees
+
+/// Modulo operation for angles
 public func mod(_ m: Double, _ n: Double) -> Double
 ```
+
+Foundation's `sin()`, `cos()`, `tan()`, `asin()`, `acos()`, and `atan2()` functions are used directly.
 
 ### 4.5 Constants
 
@@ -360,10 +267,10 @@ extension View {
     private static let terrestrialTime: Double = 69184 / msPerDay
 
     // Astronomical constants
-    private static let axialTilt: Degrees = Degrees(23.4393)
-    private static let epochMeanAnomaly: Degrees = Degrees(357.5291)
+    private static let axialTilt: Degrees = 23.4393
+    private static let epochMeanAnomaly: Degrees = 357.5291
     private static let meanAngularMotion: Double = 0.98560028
-    private static let argumentOfPerihelion: Degrees = Degrees(102.9373)
+    private static let argumentOfPerihelion: Degrees = 102.9373
     // ... etc
 }
 ```
@@ -376,20 +283,16 @@ extension View {
 import SunSector
 
 let sun = View(
-    latitude: Degrees(31.34635),
-    longitude: Degrees(-93.82015),
+    latitude: 31.34635,
+    longitude: -93.82015,
     at: Date(timeIntervalSince1970: 1044108540) // 2003-02-01T08:59:00-06:00
 )
 
-// Clean printing thanks to CustomStringConvertible
-print("Azimuth:", sun.azimuth)      // "126.17°"
-print("Elevation:", sun.elevation)  // "20.19°"
+print("Azimuth: \(sun.azimuth)°")
+print("Elevation: \(sun.elevation)°")
 print("Sunrise:", sun.rise)
 print("Noon:", sun.noon)
 print("Sunset:", sun.set)
-
-// Access raw values if needed
-print("Azimuth value:", sun.azimuth.value)
 ```
 
 ### Current Time
@@ -397,18 +300,18 @@ print("Azimuth value:", sun.azimuth.value)
 ```swift
 // Uses current time by default
 let sun = View(
-    latitude: Degrees(40.7128),
-    longitude: Degrees(-74.0060)
+    latitude: 40.7128,
+    longitude: -74.0060
 )
-print("Current solar elevation:", sun.elevation)
+print("Current solar elevation: \(sun.elevation)°")
 ```
 
 ### Different Times for Same Location
 
 ```swift
 let location = View(
-    latitude: Degrees(50.4501),
-    longitude: Degrees(30.5234)
+    latitude: 50.4501,
+    longitude: 30.5234
 )
 
 // Calculate for different times
@@ -416,31 +319,31 @@ let morning = location.at(Date().addingTimeInterval(-3600 * 6))
 let now = location
 let evening = location.at(Date().addingTimeInterval(3600 * 6))
 
-print("Morning elevation:", morning.elevation)
-print("Current elevation:", now.elevation)
-print("Evening elevation:", evening.elevation)
+print("Morning elevation: \(morning.elevation)°")
+print("Current elevation: \(now.elevation)°")
+print("Evening elevation: \(evening.elevation)°")
 ```
 
 ### Inspecting Intermediate Values
 
 ```swift
 let sun = View(
-    latitude: Degrees(50.4501),
-    longitude: Degrees(30.5234),
+    latitude: 50.4501,
+    longitude: 30.5234,
     at: someDate
 )
 
 // Useful for debugging or educational purposes
-print("Mean Anomaly:", sun.meanAnomaly)
-print("Ecliptic Longitude:", sun.eclipticLongitude)
-print("Hour Angle:", sun.hourAngle)
-print("Declination:", sun.declination)
+print("Mean Anomaly: \(sun.meanAnomaly)°")
+print("Ecliptic Longitude: \(sun.eclipticLongitude)°")
+print("Hour Angle: \(sun.hourAngle)°")
+print("Declination: \(sun.declination)°")
 ```
 
 ### Polar Region Validation
 
 ```swift
-let northPole = View(latitude: Degrees(89), longitude: Degrees(0))
+let northPole = View(latitude: 89, longitude: 0)
 
 if northPole.hasSunriseSunset {
     print("Sunrise:", northPole.rise)
@@ -471,35 +374,7 @@ if northPole.hasSunriseSunset {
 
 ### 6.1 Test Categories
 
-#### 6.1.1 Type Tests (AngleTests.swift)
-
-**Basic functionality**:
-- Test Degrees ↔ Radians conversions (actual business logic)
-- Verify protocol conformances (Equatable, Comparable, etc.)
-- Test numeric operators and arithmetic behavior
-
-**Property-based tests**:
-```swift
-func testRoundTripConversions() {
-    // Conversions should be reversible
-    let testValues = stride(from: -180.0, to: 180.0, by: 15.0)
-    for value in testValues {
-        let degrees = Degrees(value)
-        let radians = degrees.radians
-        let backToDegrees = radians.degrees
-        XCTAssertEqual(degrees.value, backToDegrees.value, accuracy: 1e-10)
-    }
-}
-
-func testNumericOperators() {
-    // Test arithmetic operators
-    XCTAssertEqual((Degrees(45) + Degrees(45)).value, 90, accuracy: 1e-10)
-    XCTAssertEqual((Degrees(90) - Degrees(45)).value, 45, accuracy: 1e-10)
-    XCTAssertEqual((Degrees(45) * 2).value, 90, accuracy: 1e-10)
-}
-```
-
-#### 6.1.2 Location-Based Tests (ViewTests.swift)
+#### 6.1.1 Location-Based Tests (ViewTests.swift)
 
 Port all tests from TypeScript version with three validation locations:
 - **Hemphill, TX** (2003-02-01) - Mid-latitude, northern hemisphere
@@ -512,13 +387,13 @@ For each location, validate:
 - Sunrise/noon/sunset times against NREL calculator
 - Precision within specified tolerances
 
-#### 6.1.3 Invariant Tests
+#### 6.1.2 Invariant Tests
 
 Test mathematical invariants that should always hold:
 
 ```swift
 func testNoonIsHighestElevation() {
-    let view = View(latitude: Degrees(40), longitude: Degrees(-74))
+    let view = View(latitude: 40, longitude: -74)
     let noon = view.noon
     let noonView = view.at(noon)
 
@@ -526,41 +401,41 @@ func testNoonIsHighestElevation() {
     let before = view.at(noon.addingTimeInterval(-3600))
     let after = view.at(noon.addingTimeInterval(3600))
 
-    XCTAssertGreaterThan(noonView.elevation.value, before.elevation.value)
-    XCTAssertGreaterThan(noonView.elevation.value, after.elevation.value)
+    XCTAssertGreaterThan(noonView.elevation, before.elevation)
+    XCTAssertGreaterThan(noonView.elevation, after.elevation)
 }
 
 func testAzimuthRange() {
     // Azimuth should always be in range [0, 360)
-    let view = View(latitude: Degrees(40), longitude: Degrees(-74))
-    XCTAssertGreaterThanOrEqual(view.azimuth.value, 0)
-    XCTAssertLessThan(view.azimuth.value, 360)
+    let view = View(latitude: 40, longitude: -74)
+    XCTAssertGreaterThanOrEqual(view.azimuth, 0)
+    XCTAssertLessThan(view.azimuth, 360)
 }
 
 func testElevationAtRiseAndSet() {
     // Elevation should be approximately 0 at rise and set
-    let view = View(latitude: Degrees(40), longitude: Degrees(-74))
-    let riseElevation = view.at(view.rise).elevation.value
-    let setElevation = view.at(view.set).elevation.value
+    let view = View(latitude: 40, longitude: -74)
+    let riseElevation = view.at(view.rise).elevation
+    let setElevation = view.at(view.set).elevation
 
     XCTAssertEqual(riseElevation, 0, accuracy: 1.0)
     XCTAssertEqual(setElevation, 0, accuracy: 1.0)
 }
 ```
 
-#### 6.1.4 Edge Case Tests
+#### 6.1.3 Edge Case Tests
 
 ```swift
 func testPolarRegions() {
     // Should not crash at extreme latitudes
-    let northPole = View(latitude: Degrees(90), longitude: Degrees(0))
+    let northPole = View(latitude: 90, longitude: 0)
     XCTAssertNoThrow(northPole.azimuth)
     XCTAssertNoThrow(northPole.elevation)
 
     // Test hasSunriseSunset validation
     let highLatSummer = View(
-        latitude: Degrees(80),
-        longitude: Degrees(0),
+        latitude: 80,
+        longitude: 0,
         at: Date(timeIntervalSince1970: 1656633600) // July 1, 2022
     )
     // Arctic circle in summer - may have midnight sun
@@ -569,8 +444,8 @@ func testPolarRegions() {
 func testEquator() {
     // Equator is a special case (equal day/night)
     let equator = View(
-        latitude: Degrees(0),
-        longitude: Degrees(0),
+        latitude: 0,
+        longitude: 0,
         at: Date(timeIntervalSince1970: 1648771200) // April 1, 2022
     )
     let dayLength = equator.set.timeIntervalSince(equator.rise)
@@ -581,16 +456,16 @@ func testEquator() {
 func testInvalidLatitude() {
     // Should fail precondition for invalid latitude
     XCTAssertThrows {
-        _ = View(latitude: Degrees(91), longitude: Degrees(0))
+        _ = View(latitude: 91, longitude: 0)
     }
 }
 ```
 
-#### 6.1.5 Performance Tests
+#### 6.1.4 Performance Tests
 
 ```swift
 func testCalculationPerformance() {
-    let view = View(latitude: Degrees(40), longitude: Degrees(-74))
+    let view = View(latitude: 40, longitude: -74)
     measure {
         for _ in 0..<1000 {
             _ = view.azimuth
@@ -629,25 +504,17 @@ struct ExpectedPrecision {
 
 ### Phase 0: Project Setup
 - Create Package.swift with proper structure and platform targets
-- Set up basic file structure (View.swift, Angles.swift)
+- Set up basic file structure (View.swift, Math.swift)
 - Add README.md and LICENSE.md
 - Create .gitignore
 - Initialize git repository
 - Verify package builds on all platforms
 
-### Phase 1: Angle Types
-- Implement `Degrees` struct with:
-  - Basic properties and initializers
-  - Protocol conformances (Sendable, Equatable, Hashable, Comparable, Codable)
-  - CustomStringConvertible
-  - ExpressibleByFloatLiteral and ExpressibleByIntegerLiteral
-  - Numeric operators (+, -, *, /)
-  - Conversion to Radians
-- Implement `Radians` struct (similar conformances)
-- Implement math utility functions (sin, cos, tan, asin, acos, atan2, mod)
-- Write comprehensive angle type tests
-- Write math utility tests
-- All tests pass
+### Phase 1: Type Aliases and Math Utilities
+- Add type aliases for `Degrees`, `Radians`, and `JulianDate` in Math.swift
+- Implement conversion functions (`degreesToRadians`, `radiansToDegrees`)
+- Implement `mod` function for angle calculations
+- Package builds successfully
 
 ### Phase 2: View Foundation
 - Implement View struct skeleton with:
@@ -723,29 +590,23 @@ The port is complete when:
 
 Beyond the TypeScript implementation, the Swift port adds:
 
-### 9.1 Enhanced Type Safety
-- `Degrees` and `Radians` are distinct types (TypeScript uses "flavor" types)
-- Protocol conformances (Comparable, CustomStringConvertible, Sendable)
-- Numeric operators for natural arithmetic
-
-### 9.2 Polar Region Validation
+### 9.1 Polar Region Validation
 - `hasSunriseSunset` property checks if sunrise/sunset are valid
 - Helps detect polar day/night conditions
 - Example:
   ```swift
-  let arctic = View(latitude: Degrees(80), longitude: Degrees(0))
+  let arctic = View(latitude: 80, longitude: 0)
   if !arctic.hasSunriseSunset {
       print("Midnight sun or polar night")
   }
   ```
 
-### 9.3 Better API Ergonomics
+### 9.2 Better API Ergonomics
 - Direct initializer instead of factory function
 - Parameter label `at date:` reads naturally
-- CustomStringConvertible for clean printing
 - Sendable for concurrency safety
 
-### 9.4 Comprehensive Testing
+### 9.3 Comprehensive Testing
 - Property-based tests
 - Invariant tests
 - Edge case tests
@@ -776,6 +637,6 @@ Port maintains the original 3-clause BSD license. See LICENSE.md.
 
 ---
 
-**Document Version**: 2.0 (Revised after architectural review)
+**Document Version**: 3.0 (Simplified angle types to typealiases)
 **Date**: 2025-11-05
 **Status**: Ready for Implementation
