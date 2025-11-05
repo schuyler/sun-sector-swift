@@ -1,6 +1,6 @@
 # SunSector Swift Port - Implementation Checklist
 
-> **Original TypeScript code**: `sun-sector/`
+> **Original TypeScript code**: `sun-sector/` -- **THE ENTIRE TYPESCRIPT CODEBASE IS IN THAT DIRECTORY**
 >
 > **Test Porting Principle**: Only port tests for actual business logic and calculations. Do NOT port tests for trivial Foundation wrappers or tests that would pass before implementation.
 
@@ -44,13 +44,15 @@
 **Simple type aliases and conversion functions**
 
 ### Implementation
-- [ ] Add `typealias Degrees = Double` to Math.swift
-- [ ] Add `typealias Radians = Double` to Math.swift
-- [ ] Add `typealias JulianDate = Double` to Math.swift
-- [ ] Implement `degreesToRadians(_ degrees: Degrees) -> Radians` function
-- [ ] Implement `radiansToDegrees(_ radians: Radians) -> Degrees` function
-- [ ] Implement `mod(_ m: Double, _ n: Double) -> Double` utility function
-- [ ] Verify package builds with `swift build`
+- [x] Add `typealias Degrees = Double` to Angles.swift
+- [x] Add `typealias Radians = Double` to Angles.swift
+- [x] Add `typealias JulianDate = Double` to Angles.swift
+- [x] Implement `degreesToRadians(_ degrees: Degrees) -> Radians` function
+- [x] Implement `radiansToDegrees(_ radians: Radians) -> Degrees` function
+- [x] Implement `mod(_ m: Double, _ n: Double) -> Double` utility function
+- [x] Added comprehensive tests for mod() including fractional values
+- [x] Added inline documentation to all public APIs
+- [x] Verify package builds with `swift build` - all 10 AngleTests pass
 
 ---
 
