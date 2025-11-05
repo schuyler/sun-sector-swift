@@ -34,6 +34,8 @@ Apply feedback from reviews. Any changes made based on feedback must be re-verif
 ### 8. DOCUMENT (Harpo)
 Ask Harpo to add inline documentation for the implemented code.
 
+Then update docs/tasks.md to reflect the work you have completed. Simply check off any tasks that were completed as-is, or update with BRIEF descriptions if tasks were added or changed.
+
 ### 9. COMMIT
 Check the completed work into Git with a descriptive commit message.
 
