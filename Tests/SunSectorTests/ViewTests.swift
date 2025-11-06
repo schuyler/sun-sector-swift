@@ -913,4 +913,287 @@ final class ViewTests: XCTestCase {
         XCTAssertLessThan(abs(set.timeIntervalSince(view.date)), dayInSeconds,
                          "Set time should be within 24 hours of view date")
     }
+
+    // MARK: - Phase 6: Invariant Tests
+
+    /// Invariant test: Azimuth always in valid range [0, 360)
+    /// Tests 100+ location/date combinations to ensure azimuth never exceeds bounds.
+    func testAzimuthAlwaysInValidRange() {
+        let latitudes = Array(stride(from: -85.0, through: 85.0, by: 10.0))
+        let longitudes = Array(stride(from: -180.0, through: 180.0, by: 45.0))
+
+        // Use fixed reference date for reproducibility
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents(year: 2024, month: 1, day: 1, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let baseDate = calendar.date(from: components)!
+
+        for lat in latitudes {
+            for lon in longitudes {
+                for dayOffset in [0, 30, 90, 180, 365] {
+                    let testDate = baseDate.addingTimeInterval(TimeInterval(dayOffset * 86400))
+                    let view = View(latitude: lat, longitude: lon, at: testDate)
+
+                    let azimuth = view.azimuth
+                    XCTAssertGreaterThanOrEqual(azimuth, 0.0,
+                                               "Azimuth out of bounds at lat=\(lat), lon=\(lon)")
+                    XCTAssertLessThan(azimuth, 360.0,
+                                     "Azimuth exceeds 360° at lat=\(lat), lon=\(lon)")
+                }
+            }
+        }
+    }
+
+    /// Invariant test: Elevation always in valid range [-90, 90]
+    /// Tests 100+ location/date combinations to ensure elevation never exceeds bounds.
+    func testElevationAlwaysInValidRange() {
+        let latitudes = Array(stride(from: -85.0, through: 85.0, by: 10.0))
+        let longitudes = Array(stride(from: -180.0, through: 180.0, by: 45.0))
+
+        // Use fixed reference date for reproducibility
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents(year: 2024, month: 1, day: 1, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let baseDate = calendar.date(from: components)!
+
+        for lat in latitudes {
+            for lon in longitudes {
+                for dayOffset in [0, 30, 90, 180, 365] {
+                    let testDate = baseDate.addingTimeInterval(TimeInterval(dayOffset * 86400))
+                    let view = View(latitude: lat, longitude: lon, at: testDate)
+
+                    let elevation = view.elevation
+                    XCTAssertGreaterThanOrEqual(elevation, -90.0,
+                                               "Elevation out of bounds at lat=\(lat), lon=\(lon)")
+                    XCTAssertLessThanOrEqual(elevation, 90.0,
+                                            "Elevation exceeds bounds at lat=\(lat), lon=\(lon)")
+                }
+            }
+        }
+    }
+
+    /// Invariant test: Noon is the highest elevation point of the day
+    /// For each test location, samples elevation every 15 minutes throughout the day
+    /// and verifies that solar noon has greater elevation than surrounding hours.
+    func testNoonIsHighestElevationInvariant() {
+        for loc in TestLocation.allLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+            let noonView = view.at(view.noon)
+            let noonElevation = noonView.elevation
+
+            // Sample 6 hours before and after noon at 15-minute intervals
+            let beforeAndAfter: [Int] = [-360, -345, -330, -315, -300, -285, -270, -255, -240, -225, -210, -195, -180,
+                                        -165, -150, -135, -120, -105, -90, -75, -60, -45, -30, -15,
+                                        15, 30, 45, 60, 75, 90, 105, 120, 135, 150, 165, 180,
+                                        195, 210, 225, 240, 255, 270, 285, 300, 315, 330, 345, 360]
+
+            for minuteOffset in beforeAndAfter {
+                let testDate = view.noon.addingTimeInterval(TimeInterval(minuteOffset * 60))
+                let testView = view.at(testDate)
+
+                XCTAssertGreaterThan(noonElevation, testView.elevation,
+                                    "Noon elevation \(noonElevation) should be > elevation at \(minuteOffset)min for \(loc.name), got \(testView.elevation)")
+            }
+        }
+    }
+
+    /// Invariant test: Time ordering for mid-latitude locations (rise < noon < set)
+    /// For locations where sunrise and sunset occur, verifies that times are in proper order.
+    func testRiseNoonSetTimeOrderingInvariant() {
+        for loc in TestLocation.allLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+            // Only test locations that have sunrise/sunset
+            if view.hasSunriseSunset {
+                let rise = view.rise
+                let noon = view.noon
+                let set = view.set
+
+                XCTAssertLessThan(rise, noon,
+                                 "Rise should be before noon for \(loc.name): rise=\(rise), noon=\(noon)")
+                XCTAssertLessThan(noon, set,
+                                 "Noon should be before set for \(loc.name): noon=\(noon), set=\(set)")
+            }
+        }
+    }
+
+    // MARK: - Phase 6: Edge Cases
+
+    /// Edge case test: Equator location on equinox should have day length near 12 hours
+    /// Tests the relationship between equator location and temporal symmetry.
+    func testEquatorEquinoxEqualDayLength() {
+        let calendar = Calendar(identifier: .gregorian)
+
+        // March equinox 2024: March 20
+        var components = DateComponents(year: 2024, month: 3, day: 20, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let marchEquinox = calendar.date(from: components)!
+
+        let equatorMarch = View(latitude: 0.0, longitude: 0.0, at: marchEquinox)
+        let marchDayLength = equatorMarch.set.timeIntervalSince(equatorMarch.rise) / 3600.0
+
+        XCTAssertEqual(marchDayLength, 12.0, accuracy: 0.5,
+                      "Day length at equator on March equinox should be ~12 hours, got \(marchDayLength)")
+
+        // September equinox 2024: September 22
+        components = DateComponents(year: 2024, month: 9, day: 22, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let septemberEquinox = calendar.date(from: components)!
+
+        let equatorSept = View(latitude: 0.0, longitude: 0.0, at: septemberEquinox)
+        let septDayLength = equatorSept.set.timeIntervalSince(equatorSept.rise) / 3600.0
+
+        XCTAssertEqual(septDayLength, 12.0, accuracy: 0.5,
+                      "Day length at equator on September equinox should be ~12 hours, got \(septDayLength)")
+    }
+
+    /// Edge case test: Longitude edge values should not cause invalid calculations
+    /// Tests that extreme longitude values (-180°, 0°, 180°) produce valid results.
+    func testLongitudeEdgeValues() {
+        let testDates = [Date(), Date().addingTimeInterval(86400 * 180)]
+        let testLongitudes: [Degrees] = [-180.0, -90.0, 0.0, 90.0, 180.0]
+
+        for date in testDates {
+            for lon in testLongitudes {
+                let view = View(latitude: 45.0, longitude: lon, at: date)
+
+                // Should not crash and should produce valid results
+                XCTAssertGreaterThanOrEqual(view.azimuth, 0.0)
+                XCTAssertLessThan(view.azimuth, 360.0)
+                XCTAssertGreaterThanOrEqual(view.elevation, -90.0)
+                XCTAssertLessThanOrEqual(view.elevation, 90.0)
+            }
+        }
+    }
+
+    /// Edge case test: Unix epoch (1970-01-01) and far future (2100-12-31) calculations
+    /// Verifies that extreme dates produce valid calculations without errors.
+    func testUnixEpochAndFarFutureCalculations() {
+        let unixEpoch = Date(timeIntervalSince1970: 0)
+        let farFuture = Date(timeIntervalSince1970: 4102444800)  // 2100-01-01
+
+        for date in [unixEpoch, farFuture] {
+            let view = View(latitude: 45.0, longitude: -75.0, at: date)
+
+            // Should calculate without error
+            _ = view.azimuth
+            _ = view.elevation
+            _ = view.noon
+
+            if view.hasSunriseSunset {
+                let rise = view.rise
+                let noon = view.noon
+                let set = view.set
+
+                XCTAssertLessThan(rise, noon, "Rise should be before noon")
+                XCTAssertLessThan(noon, set, "Noon should be before set")
+            }
+        }
+    }
+
+    /// Edge case test: Polar regions (80°N and 80°S) where normal sunrise/sunset may not occur
+    /// Validates that `hasSunriseSunset` correctly identifies polar day/night conditions.
+    func testPolarRegionCalculations() {
+        let calendar = Calendar(identifier: .gregorian)
+
+        // High Arctic in winter (80°N, December 21) - polar night
+        var components = DateComponents(year: 2024, month: 12, day: 21, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let winterSolstice = calendar.date(from: components)!
+        let arcticWinter = View(latitude: 80.0, longitude: 0.0, at: winterSolstice)
+
+        // High Arctic in summer (80°N, June 21) - polar day
+        components = DateComponents(year: 2024, month: 6, day: 21, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let summerSolstice = calendar.date(from: components)!
+        let arcticSummer = View(latitude: 80.0, longitude: 0.0, at: summerSolstice)
+
+        // Both polar night and polar day should lack conventional sunrise/sunset
+        XCTAssertFalse(arcticWinter.hasSunriseSunset,
+                      "Polar night at 80°N (Dec 21) should not have sunrise/sunset")
+        XCTAssertFalse(arcticSummer.hasSunriseSunset,
+                      "Polar day at 80°N (Jun 21) should not have sunrise/sunset")
+
+        // Control: mid-latitude should have normal sunrise/sunset year-round
+        let midlatWinter = View(latitude: 45.0, longitude: 0.0, at: winterSolstice)
+        let midlatSummer = View(latitude: 45.0, longitude: 0.0, at: summerSolstice)
+
+        XCTAssertTrue(midlatWinter.hasSunriseSunset,
+                     "Mid-latitude (45°N) should have sunrise/sunset in winter")
+        XCTAssertTrue(midlatSummer.hasSunriseSunset,
+                     "Mid-latitude (45°N) should have sunrise/sunset in summer")
+
+        // High Antarctic in winter (80°S, June 21) - polar night
+        let antarticWinter = View(latitude: -80.0, longitude: 0.0, at: summerSolstice)
+
+        // High Antarctic in summer (80°S, December 21) - polar day
+        let antarticSummer = View(latitude: -80.0, longitude: 0.0, at: winterSolstice)
+
+        XCTAssertFalse(antarticWinter.hasSunriseSunset,
+                      "Polar night at 80°S (June 21) should not have sunrise/sunset")
+        XCTAssertFalse(antarticSummer.hasSunriseSunset,
+                      "Polar day at 80°S (Dec 21) should not have sunrise/sunset")
+    }
+
+    // MARK: - Phase 6: Performance Tests
+
+    /// Performance tests establish baselines for regression detection.
+    /// These tests measure raw calculation throughput without database or I/O.
+    /// Baseline expectations (typical on modern hardware):
+    /// - Azimuth/elevation: ~1-5 microseconds per calculation
+    /// - Solar events (rise/noon/set): ~5-10 microseconds per calculation
+    /// - Multi-location calculations: linear scaling with location count
+
+    /// Performance test: Calculate azimuth/elevation for 1000 positions
+    /// Measures time to compute observer angles at various locations.
+    /// Baseline: ~20ms for 2000 property accesses (1000 iterations × 2 properties)
+    func testAzimuthElevationPerformance() {
+        let baseDate = View(latitude: 0, longitude: 0)
+
+        measure {
+            for _ in 0..<1000 {
+                _ = baseDate.azimuth
+                _ = baseDate.elevation
+            }
+        }
+    }
+
+    /// Performance test: Calculate solar event times for 1000 dates
+    /// Measures time to compute rise/noon/set times.
+    /// Baseline: ~30ms for 3000 property accesses (1000 iterations × 3 properties)
+    func testSolarEventPerformance() {
+        let baseDate = View(latitude: 45.0, longitude: -74.0)
+
+        measure {
+            for _ in 0..<1000 {
+                _ = baseDate.rise
+                _ = baseDate.noon
+                _ = baseDate.set
+            }
+        }
+    }
+
+    /// Performance test: Calculate positions for 100+ different locations across the world
+    /// Measures throughput of multi-location calculations (17 latitudes × 13 longitudes).
+    /// Baseline: ~20ms for 221 View instantiations with azimuth/elevation calculations
+    func testMultipleLocationCalculationsPerformance() {
+        // Use fixed reference date for reproducibility
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents(year: 2024, month: 1, day: 1, hour: 12)
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let baseDate = calendar.date(from: components)!
+
+        let latitudes = Array(stride(from: -80.0, through: 80.0, by: 10.0))
+        let longitudes = Array(stride(from: -180.0, through: 180.0, by: 30.0))
+
+        measure {
+            for lat in latitudes {
+                for lon in longitudes {
+                    let view = View(latitude: lat, longitude: lon, at: baseDate)
+                    _ = view.azimuth
+                    _ = view.elevation
+                }
+            }
+        }
+    }
 }

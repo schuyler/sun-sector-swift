@@ -79,4 +79,45 @@ final class AngleTests: XCTestCase {
         XCTAssertEqual(radiansToDegrees(.pi), 180, accuracy: 1e-10)
         XCTAssertEqual(radiansToDegrees(2 * .pi), 360, accuracy: 1e-10)
     }
+
+    // MARK: - Phase 6: Parametric Range Tests
+
+    /// Parametric test: Degrees ↔ Radians round-trip conversions across a wide range
+    /// Tests every 15° from -360° to +360° to ensure reversibility.
+    func testDegreesRadiansParametricRange() {
+        for degrees in stride(from: -360.0, through: 360.0, by: 15.0) {
+            let radians = degreesToRadians(degrees)
+            let roundTrip = radiansToDegrees(radians)
+            XCTAssertEqual(roundTrip, degrees, accuracy: 1e-10,
+                          "Round-trip failed for \(degrees)°")
+        }
+    }
+
+    /// Parametric test: Julian Date ↔ Date round-trip conversions across historical range
+    /// Tests dates every 10 years from 1970 to 2100 to ensure reversibility.
+    func testJulianDateRoundTripParametric() {
+        var year = 1970
+
+        while year <= 2100 {
+            let calendar = Calendar(identifier: .gregorian)
+            let components = DateComponents(year: year, month: 1, day: 1)
+            guard let testDate = calendar.date(from: components) else {
+                XCTFail("Failed to create date for year \(year)")
+                year += 10
+                continue
+            }
+
+            let view = View(latitude: 0, longitude: 0, at: testDate)
+            let jd = view.julianDate
+            let roundTrip = view.atJulianDate(jd)
+
+            // Allow 1ms tolerance for round-trip conversion
+            let tolerance = 0.001  // milliseconds
+            XCTAssertEqual(roundTrip.date.timeIntervalSince1970,
+                          testDate.timeIntervalSince1970,
+                          accuracy: tolerance,
+                          "Julian date round-trip failed for year \(year)")
+            year += 10
+        }
+    }
 }
