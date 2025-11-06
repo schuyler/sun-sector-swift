@@ -612,4 +612,119 @@ final class ViewTests: XCTestCase {
         XCTAssertEqual(view1.siderealTime, view2.siderealTime, accuracy: 1e-12)
         XCTAssertEqual(view1.hourAngle, view2.hourAngle, accuracy: 1e-12)
     }
+
+    // MARK: - Phase 4: Swift-specific tests for observer angles
+
+    func testAzimuthRange() {
+        // Test that azimuth is always in range [0, 360)
+        let testLocations = [TestLocation.hemphill, TestLocation.philadelphia, TestLocation.kyiv]
+        for loc in testLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+            let azimuth = view.azimuth
+            XCTAssertGreaterThanOrEqual(azimuth, 0.0, "Azimuth should be >= 0° for \(loc.name)")
+            XCTAssertLessThan(azimuth, 360.0, "Azimuth should be < 360° for \(loc.name)")
+        }
+    }
+
+    func testElevationRange() {
+        // Test that elevation is in range [-90, 90]
+        let testLocations = [TestLocation.hemphill, TestLocation.philadelphia, TestLocation.kyiv]
+        for loc in testLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+            let elevation = view.elevation
+            XCTAssertGreaterThanOrEqual(elevation, -90.0, "Elevation should be >= -90° for \(loc.name)")
+            XCTAssertLessThanOrEqual(elevation, 90.0, "Elevation should be <= 90° for \(loc.name)")
+        }
+    }
+
+    func testAzimuthElevationAtDifferentTimesOfDay() {
+        // Test azimuth/elevation at different times of day (sunrise, noon, sunset)
+        // Note: This test depends on Phase 5 implementation (rise/noon/set properties)
+        let loc = TestLocation.philadelphia
+        let baseView = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Get times for sunrise, noon, and sunset
+        let sunriseView = baseView.at(baseView.rise)
+        let noonView = baseView.at(baseView.noon)
+        let sunsetView = baseView.at(baseView.set)
+
+        // At sunrise, elevation should be near 0°
+        XCTAssertEqual(sunriseView.elevation, 0.0, accuracy: 1.0,
+                      "Elevation at sunrise should be approximately 0°")
+
+        // At noon, elevation should be at its maximum for the day
+        XCTAssertGreaterThan(noonView.elevation, sunriseView.elevation,
+                            "Noon elevation should be greater than sunrise elevation")
+        XCTAssertGreaterThan(noonView.elevation, sunsetView.elevation,
+                            "Noon elevation should be greater than sunset elevation")
+
+        // At sunset, elevation should be near 0°
+        XCTAssertEqual(sunsetView.elevation, 0.0, accuracy: 1.0,
+                      "Elevation at sunset should be approximately 0°")
+
+        // Azimuth should increase from sunrise to sunset (for northern hemisphere mid-latitude)
+        XCTAssertLessThan(sunriseView.azimuth, sunsetView.azimuth,
+                         "Azimuth should increase from sunrise to sunset")
+    }
+
+    func testAzimuthMonotonicDuringDaylight() {
+        // Test that azimuth changes monotonically during daylight hours
+        // Note: Tests Northern Hemisphere mid-latitude behavior
+        // Note: This test depends on Phase 5 implementation (rise/set properties)
+        let loc = TestLocation.philadelphia
+        let baseView = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Sample times from sunrise to sunset at 1-hour intervals
+        let sunrise = baseView.rise
+        let sunset = baseView.set
+        let dayLength = sunset.timeIntervalSince(sunrise)
+        let intervalCount = 6 // Test 6 intervals during the day
+
+        var previousAzimuth: Double?
+        for i in 0...intervalCount {
+            let fraction = Double(i) / Double(intervalCount)
+            let time = sunrise.addingTimeInterval(dayLength * fraction)
+            let view = baseView.at(time)
+            let azimuth = view.azimuth
+
+            if let prev = previousAzimuth {
+                // Azimuth should increase monotonically (sun moves from east to west)
+                XCTAssertGreaterThan(azimuth, prev,
+                                    "Azimuth should increase monotonically during daylight at interval \(i)")
+            }
+            previousAzimuth = azimuth
+        }
+    }
+
+    func testAzimuthElevationFormulas() {
+        // Test that azimuth/elevation formulas produce consistent results
+        // by verifying the calculations against the expected values from fixtures
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Get the intermediate values
+        let ha = degreesToRadians(view.hourAngle)
+        let lat = degreesToRadians(view.latitude)
+        let dec = degreesToRadians(view.declination)
+
+        // Manually calculate azimuth using the formula
+        let azimuthRadians = atan2(sin(ha), cos(ha) * sin(lat) - tan(dec) * cos(lat))
+        let expectedAzimuth = mod(180 + radiansToDegrees(azimuthRadians), 360)
+
+        // Manually calculate elevation using the formula
+        let elevationRadians = asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha))
+        let expectedElevation = radiansToDegrees(elevationRadians)
+
+        // Verify the formulas match the implementation
+        XCTAssertEqual(view.azimuth, expectedAzimuth, accuracy: 1e-10,
+                      "Azimuth formula should match implementation")
+        XCTAssertEqual(view.elevation, expectedElevation, accuracy: 1e-10,
+                      "Elevation formula should match implementation")
+
+        // Also verify against the test fixture expected values
+        XCTAssertEqual(view.azimuth, loc.internal.azimuth, accuracy: ExpectedPrecision.azimuth,
+                      "Azimuth should match fixture expected value")
+        XCTAssertEqual(view.elevation, loc.internal.elevation, accuracy: ExpectedPrecision.elevation,
+                      "Elevation should match fixture expected value")
+    }
 }

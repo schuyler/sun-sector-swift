@@ -310,8 +310,61 @@ public struct View: Sendable {
     }
 
     // MARK: - Primary Solar Position
-    public var azimuth: Degrees { fatalError("Not implemented") }
-    public var elevation: Degrees { fatalError("Not implemented") }
+
+    /// The Sun's azimuth at the observer's location.
+    ///
+    /// Azimuth is the Sun's horizontal direction measured clockwise from true north. It is calculated
+    /// using spherical trigonometry to transform the Sun's position from equatorial coordinates (right
+    /// ascension and declination) to horizontal coordinates (azimuth and elevation) based on the observer's
+    /// latitude, longitude, and the current date and time.
+    ///
+    /// The azimuth coordinate system uses the following convention:
+    /// - 0° = North
+    /// - 90° = East
+    /// - 180° = South
+    /// - 270° = West
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360). This represents the compass
+    ///   bearing to the Sun from the observer's location.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html#7
+    public var azimuth: Degrees {
+        let ha = degreesToRadians(hourAngle)
+        let lat = degreesToRadians(latitude)
+        let dec = degreesToRadians(declination)
+
+        // Formula from https://www.aa.quae.nl/en/reken/zonpositie.html#7
+        // Note: Base formula measures from south, adding 180° makes north = 0°
+        let azimuthRadians = atan2(sin(ha), cos(ha) * sin(lat) - tan(dec) * cos(lat))
+        return mod(180 + radiansToDegrees(azimuthRadians), 360)
+    }
+
+    /// The Sun's elevation at the observer's location.
+    ///
+    /// Elevation (also called altitude) is the Sun's vertical angle above or below the horizon. It is
+    /// calculated using spherical trigonometry to transform the Sun's position from equatorial coordinates
+    /// (right ascension and declination) to horizontal coordinates (azimuth and elevation) based on the
+    /// observer's latitude, longitude, and the current date and time.
+    ///
+    /// The elevation indicates whether the Sun is visible from the observer's location:
+    /// - Positive values: Sun is above the horizon (daytime)
+    /// - Zero: Sun is at the horizon (sunrise or sunset)
+    /// - Negative values: Sun is below the horizon (nighttime)
+    ///
+    /// - Returns: A value in degrees, ranging from -90° (Sun directly below the horizon) to +90° (Sun
+    ///   directly overhead). For most locations at most times, values range from approximately -18° to
+    ///   +75°.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html#7
+    public var elevation: Degrees {
+        let ha = degreesToRadians(hourAngle)
+        let lat = degreesToRadians(latitude)
+        let dec = degreesToRadians(declination)
+
+        // Formula from https://www.aa.quae.nl/en/reken/zonpositie.html#7
+        let elevationRadians = asin(sin(lat) * sin(dec) + cos(lat) * cos(dec) * cos(ha))
+        return radiansToDegrees(elevationRadians)
+    }
 
     // MARK: - Solar Events
     public var rise: Date { fatalError("Not implemented") }

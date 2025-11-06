@@ -133,20 +133,21 @@
 **Add Swift-specific tests, then implement to make tests pass**
 
 ### Swift-Specific Tests
-- [ ] Add test for azimuth range is [0, 360)
-- [ ] Add test for elevation range is [-90, 90]
-- [ ] Add test for azimuth/elevation at different times of day (sunrise, noon, sunset)
-- [ ] Add test for azimuth changes monotonically during daylight hours
-- [ ] Add test for azimuth/elevation formulas (verify atan2 calculations from hourAngle, declination, latitude)
+- [x] Add test for azimuth range is [0, 360)
+- [x] Add test for elevation range is [-90, 90]
+- [x] Add test for azimuth/elevation at different times of day (sunrise, noon, sunset) - requires Phase 5 implementation
+- [x] Add test for azimuth changes monotonically during daylight hours - requires Phase 5 implementation
+- [x] Add test for azimuth/elevation formulas (verify atan2 calculations from hourAngle, declination, latitude)
 
 ### Implementation
-- [ ] Implement `azimuth` computed property using atan2(sin(hourAngle), cos(hourAngle)*sin(latitude) - tan(declination)*cos(latitude))
-- [ ] Verify ported azimuth tests pass for all three locations (Hemphill, Philadelphia, Kyiv) in ViewTests.swift
-- [ ] Verify Swift-specific azimuth range test passes
-- [ ] Implement `elevation` computed property using asin(sin(latitude)*sin(declination) + cos(latitude)*cos(declination)*cos(hourAngle))
-- [ ] Verify ported elevation tests pass for all three locations in ViewTests.swift
-- [ ] Verify Swift-specific elevation range test passes
-- [ ] Verify all observer angle tests meet precision requirements (ExpectedPrecision.azimuth = 0.5°, elevation = 0.5°)
+- [x] Implement `azimuth` computed property using atan2(sin(hourAngle), cos(hourAngle)*sin(latitude) - tan(declination)*cos(latitude))
+- [x] Verify ported azimuth tests pass for all three locations (Hemphill, Philadelphia, Kyiv) in ViewTests.swift
+- [x] Verify Swift-specific azimuth range test passes
+- [x] Implement `elevation` computed property using asin(sin(latitude)*sin(declination) + cos(latitude)*cos(declination)*cos(hourAngle))
+- [x] Verify ported elevation tests pass for all three locations in ViewTests.swift
+- [x] Verify Swift-specific elevation range test passes
+- [x] Verify all observer angle tests meet precision requirements (ExpectedPrecision.azimuth = 0.5°, elevation = 0.5°)
+- [x] Add comprehensive DocC documentation for azimuth and elevation properties
 
 ---
 
