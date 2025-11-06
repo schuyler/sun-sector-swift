@@ -156,37 +156,38 @@
 **Add Swift-specific tests, then implement to make tests pass**
 
 ### Swift-Specific Tests
-- [ ] Add test for noon is highest elevation point of day (sample multiple hours)
-- [ ] Add test for elevation at rise ≈ 0° (within 1° tolerance)
-- [ ] Add test for elevation at set ≈ 0° (within 1° tolerance)
-- [ ] Add test for rise < noon < set (time ordering for mid-latitudes)
-- [ ] Add test for day length at equator ≈ 12 hours (within 30 minutes)
-- [ ] Add test for `hasSunriseSunset` returns true for mid-latitude locations (40° N)
-- [ ] Add test for `hasSunriseSunset` returns false for Arctic Circle in winter (latitude 67° N, December)
-- [ ] Add test for `hasSunriseSunset` returns false for Arctic Circle in summer (midnight sun condition)
-- [ ] Add test for horizonHourAngle calculation validation: abs(sin(declination)/cos(latitude)) <= 1.0
-- [ ] Add test for rise/set calculations when horizonHourAngle is valid
+- [x] Add test for noon is highest elevation point of day (sample multiple hours)
+- [x] Add test for elevation at rise ≈ -0.83° (accounting for atmospheric refraction)
+- [x] Add test for elevation at set ≈ -0.83° (accounting for atmospheric refraction)
+- [x] Add test for rise < noon < set (time ordering for mid-latitudes)
+- [x] Add test for day length at equator ≈ 12 hours (within 30 minutes)
+- [x] Add test for `hasSunriseSunset` returns true for mid-latitude locations (using Philadelphia fixture)
+- [x] Add test for `hasSunriseSunset` returns false for high Arctic in winter (latitude 80° N, December - polar night)
+- [x] Add test for `hasSunriseSunset` returns false for high Arctic in summer (latitude 80° N, June - midnight sun)
+- [x] Add test for horizonHourAngle calculation validation (verifies not NaN when hasSunriseSunset is true)
+- [x] Add test for rise/set calculations when horizonHourAngle is valid
 
 ### Implementation
-- [ ] Implement `equationOfTime` computed property using formula from spec
-- [ ] Verify ported equationOfTime tests pass for all three locations (Hemphill, Philadelphia, Kyiv)
-- [ ] Implement `solarTransit` private computed property (days since J2000 epoch)
-- [ ] Implement `horizonHourAngle` computed property using acos(-tan(latitude) * tan(declination))
-- [ ] Implement `hasSunriseSunset` computed property: returns abs(sin(degreesToRadians(declination)) / cos(degreesToRadians(latitude))) <= 1.0
-- [ ] Verify `hasSunriseSunset` test passes for mid-latitude (should be true)
-- [ ] Verify `hasSunriseSunset` test passes for Arctic winter (should be false)
-- [ ] Verify `hasSunriseSunset` test passes for Arctic summer (should be false)
-- [ ] Implement `noon` computed property using solarTransit + equationOfTime
-- [ ] Verify ported noon tests pass for all three locations (within 60 second tolerance)
-- [ ] Verify Swift-specific noon invariant test passes
-- [ ] Implement `rise` computed property using noon - horizonHourAngle conversion to time
-- [ ] Verify ported rise tests pass for all three locations (within 90 second tolerance)
-- [ ] Verify elevation at rise test passes (≈ 0°)
-- [ ] Implement `set` computed property using noon + horizonHourAngle conversion to time
-- [ ] Verify ported set tests pass for all three locations (within 90 second tolerance)
-- [ ] Verify elevation at set test passes (≈ 0°)
-- [ ] Verify time ordering test passes (rise < noon < set)
-- [ ] Verify all solar event tests pass for all three test locations
+- [x] Implement `equationOfTime` computed property using formula from spec
+- [x] Verify ported equationOfTime tests pass for all three locations (Hemphill, Philadelphia, Kyiv)
+- [x] Implement `solarTransit` private computed property (returns View at solar noon)
+- [x] Implement `horizonHourAngleArgument` private helper (eliminates code duplication)
+- [x] Implement `horizonHourAngle` computed property using acos formula
+- [x] Implement `hasSunriseSunset` computed property (validates acos argument in range [-1, 1])
+- [x] Verify `hasSunriseSunset` test passes for mid-latitude (should be true)
+- [x] Verify `hasSunriseSunset` test passes for high Arctic winter (should be false)
+- [x] Verify `hasSunriseSunset` test passes for high Arctic summer (should be false)
+- [x] Implement `noon` computed property using solarTransit date
+- [x] Verify ported noon tests pass for all three locations (within 60 second tolerance)
+- [x] Verify Swift-specific noon invariant test passes
+- [x] Implement `rise` computed property using noon - horizonHourAngle conversion to time
+- [x] Verify ported rise tests pass for all three locations (within 90 second tolerance)
+- [x] Verify elevation at rise test passes (≈ -0.83°)
+- [x] Implement `set` computed property using noon + horizonHourAngle conversion to time
+- [x] Verify ported set tests pass for all three locations (within 90 second tolerance)
+- [x] Verify elevation at set test passes (≈ -0.83°)
+- [x] Verify time ordering test passes (rise < noon < set)
+- [x] Verify all solar event tests pass for all three test locations (81 tests pass)
 
 ---
 

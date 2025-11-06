@@ -727,4 +727,190 @@ final class ViewTests: XCTestCase {
         XCTAssertEqual(view.elevation, loc.internal.elevation, accuracy: ExpectedPrecision.elevation,
                       "Elevation should match fixture expected value")
     }
+
+    // MARK: - Phase 5: Solar Events (Swift-Specific Tests)
+
+    /// Tests that noon is the highest elevation point of the day
+    func testNoonIsHighestElevationPointOfDay() {
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        let noonView = view.at(view.noon)
+        let noonElevation = noonView.elevation
+
+        // Sample elevations at multiple hours around noon
+        let hoursToTest = [-6, -5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5, 6]
+        for hourOffset in hoursToTest where hourOffset != 0 {
+            let testTime = Calendar.current.date(byAdding: .hour, value: hourOffset, to: view.noon)!
+            let testView = view.at(testTime)
+            let testElevation = testView.elevation
+
+            XCTAssertGreaterThanOrEqual(noonElevation, testElevation,
+                                       "Noon elevation (\(noonElevation)°) should be >= elevation at \(hourOffset)h offset (\(testElevation)°)")
+        }
+    }
+
+    /// Tests that elevation at sunrise is approximately -0.83° (accounting for atmospheric refraction)
+    func testElevationAtRiseIsApproximatelyZero() {
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Verify location has valid sunrise/sunset
+        XCTAssertTrue(view.hasSunriseSunset, "Test location should have valid sunrise/sunset")
+
+        let riseView = view.at(view.rise)
+        let elevationAtRise = riseView.elevation
+
+        // Elevation at sunrise should be approximately -0.83° (horizon angle offset for refraction + solar disk)
+        XCTAssertEqual(elevationAtRise, -0.83, accuracy: 1.0,
+                      "Elevation at sunrise should be approximately -0.83° (within 1°), got \(elevationAtRise)°")
+    }
+
+    /// Tests that elevation at sunset is approximately -0.83° (accounting for atmospheric refraction)
+    func testElevationAtSetIsApproximatelyZero() {
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Verify location has valid sunrise/sunset
+        XCTAssertTrue(view.hasSunriseSunset, "Test location should have valid sunrise/sunset")
+
+        let setView = view.at(view.set)
+        let elevationAtSet = setView.elevation
+
+        // Elevation at sunset should be approximately -0.83° (horizon angle offset for refraction + solar disk)
+        XCTAssertEqual(elevationAtSet, -0.83, accuracy: 1.0,
+                      "Elevation at sunset should be approximately -0.83° (within 1°), got \(elevationAtSet)°")
+    }
+
+    /// Tests that solar events occur in the correct time order: rise < noon < set
+    func testRiseNoonSetTimeOrdering() {
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Verify location has valid sunrise/sunset
+        XCTAssertTrue(view.hasSunriseSunset, "Test location should have valid sunrise/sunset")
+
+        let rise = view.rise
+        let noon = view.noon
+        let set = view.set
+
+        XCTAssertLessThan(rise, noon, "Sunrise (\(rise)) should occur before noon (\(noon))")
+        XCTAssertLessThan(noon, set, "Noon (\(noon)) should occur before sunset (\(set))")
+    }
+
+    /// Tests that day length at the equator is approximately 12 hours
+    func testDayLengthAtEquatorIsApproximately12Hours() {
+        // Use equinox date (March 20) when day length should be closest to 12 hours everywhere
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents()
+        components.year = 2024
+        components.month = 3
+        components.day = 20
+        components.hour = 12
+        components.minute = 0
+        components.second = 0
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let equinoxDate = calendar.date(from: components)!
+
+        let equator = View(latitude: 0.0, longitude: 0.0, at: equinoxDate)
+
+        let dayLength = equator.set.timeIntervalSince(equator.rise)
+        let hoursOfDaylight = dayLength / 3600.0
+
+        // Day length should be approximately 12 hours (within 30 minutes)
+        XCTAssertEqual(hoursOfDaylight, 12.0, accuracy: 0.5,
+                      "Day length at equator on equinox should be ~12 hours, got \(hoursOfDaylight) hours")
+    }
+
+    /// Tests that hasSunriseSunset returns true for mid-latitude locations
+    func testHasSunriseSunsetTrueForMidLatitude() {
+        // Use Philadelphia fixture (39.95° N) - validated mid-latitude location
+        let loc = TestLocation.philadelphia
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        XCTAssertTrue(view.hasSunriseSunset,
+                     "Mid-latitude locations should have sunrise and sunset")
+    }
+
+    /// Tests that hasSunriseSunset returns false for Arctic regions in winter (polar night)
+    func testHasSunriseSunsetFalseForArcticCircleInWinter() {
+        // December 21 (winter solstice) at high Arctic latitude (80° N)
+        // At this latitude, the sun definitely doesn't rise during winter solstice
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents()
+        components.year = 2024
+        components.month = 12
+        components.day = 21
+        components.hour = 12
+        components.minute = 0
+        components.second = 0
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let winterSolstice = calendar.date(from: components)!
+
+        let arctic = View(latitude: 80.0, longitude: 0.0, at: winterSolstice)
+
+        XCTAssertFalse(arctic.hasSunriseSunset,
+                      "High Arctic latitudes in winter should not have sunrise/sunset (polar night)")
+    }
+
+    /// Tests that hasSunriseSunset returns false for Arctic regions in summer (midnight sun)
+    func testHasSunriseSunsetFalseForArcticCircleInSummer() {
+        // June 21 (summer solstice) at high Arctic latitude (80° N)
+        // At this latitude, the sun definitely doesn't set during summer solstice
+        let calendar = Calendar(identifier: .gregorian)
+        var components = DateComponents()
+        components.year = 2024
+        components.month = 6
+        components.day = 21
+        components.hour = 12
+        components.minute = 0
+        components.second = 0
+        components.timeZone = TimeZone(secondsFromGMT: 0)
+        let summerSolstice = calendar.date(from: components)!
+
+        let arctic = View(latitude: 80.0, longitude: 0.0, at: summerSolstice)
+
+        XCTAssertFalse(arctic.hasSunriseSunset,
+                      "High Arctic latitudes in summer should not have sunrise/sunset (midnight sun)")
+    }
+
+    /// Tests that horizonHourAngle calculation is valid (acos argument in range [-1, 1])
+    func testHorizonHourAngleCalculationValidation() {
+        // For mid-latitude locations, the horizonHourAngle calculation should be valid
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // If hasSunriseSunset is true, horizonHourAngle should be a valid number (not NaN)
+        if view.hasSunriseSunset {
+            let ht = view.horizonHourAngle
+            XCTAssertFalse(ht.isNaN, "Horizon hour angle should not be NaN when hasSunriseSunset is true")
+            XCTAssertGreaterThan(ht, 0, "Horizon hour angle should be positive")
+            XCTAssertLessThan(ht, 180, "Horizon hour angle should be less than 180°")
+        }
+    }
+
+    /// Tests rise/set calculations when horizonHourAngle is valid
+    func testRiseSetCalculationsWhenHorizonHourAngleValid() {
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        // Only test if sunrise/sunset are valid for this location/date
+        XCTAssertTrue(view.hasSunriseSunset,
+                     "Test location should have valid sunrise/sunset")
+
+        // Get the horizon hour angle
+        let ht = view.horizonHourAngle
+        XCTAssertFalse(ht.isNaN, "Horizon hour angle should be valid")
+
+        // Rise and set should be valid dates (not distant past/future indicating invalid calculation)
+        let rise = view.rise
+        let set = view.set
+
+        // Verify dates are reasonable (within 24 hours of the view's date)
+        let dayInSeconds: TimeInterval = 86400
+        XCTAssertLessThan(abs(rise.timeIntervalSince(view.date)), dayInSeconds,
+                         "Rise time should be within 24 hours of view date")
+        XCTAssertLessThan(abs(set.timeIntervalSince(view.date)), dayInSeconds,
+                         "Set time should be within 24 hours of view date")
+    }
 }

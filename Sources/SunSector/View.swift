@@ -177,6 +177,11 @@ public struct View: Sendable {
     private static let siderealTimeAtEpoch: Degrees = 280.147
     private static let siderealRotationPerDay: Double = 360.9856235
 
+    // Solar event constants
+    private static let equationOfTimeCoefficient1: Double = 0.0053472
+    private static let equationOfTimeCoefficient2: Double = -0.006875
+    private static let horizonAngleOffset: Degrees = -0.83  // Atmospheric refraction + solar disk
+
     // MARK: - Intermediate Calculations
 
     /// The Sun's mean anomaly at the given date.
@@ -223,7 +228,86 @@ public struct View: Sendable {
         return mod(meanAnomaly + equationOfCenter, 360)
     }
 
-    public var equationOfTime: Double { fatalError("Not implemented") }
+    /// The difference between mean solar time and apparent solar time.
+    ///
+    /// The equation of time represents the discrepancy between apparent solar time (based on the Sun's actual position)
+    /// and mean solar time (based on a fictional mean Sun). This variation is caused by Earth's elliptical orbit
+    /// and axial tilt, causing the Sun to appear ahead or behind clock time by up to about 16 minutes throughout the year.
+    ///
+    /// - Returns: The equation of time in fractional days. Positive values indicate the apparent Sun is ahead of mean time.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 5)
+    public var equationOfTime: Double {
+        let m = degreesToRadians(meanAnomaly)
+        let l = degreesToRadians(eclipticLongitude)
+        return View.equationOfTimeCoefficient1 * sin(m) + View.equationOfTimeCoefficient2 * sin(2 * l)
+    }
+
+    // MARK: - Solar Events
+
+    /// The View at solar noon (sun at highest elevation) for this location and date.
+    ///
+    /// Calculates the Julian date of solar noon by accounting for the observer's longitude and the equation of time,
+    /// then returns a View at that precise moment. This is an internal helper used to calculate rise/noon/set times.
+    ///
+    /// - Returns: A View representing solar noon for this location.
+    private var solarTransit: View {
+        let localTime = ephemerisDay + longitude / 360
+        let nearest = round(localTime)
+        let estimate = View.y2kJulianDate + ephemerisDay + (nearest - localTime) + equationOfTime
+        return self.atJulianDate(estimate)
+    }
+
+    /// The argument to the acos() function for horizon hour angle calculation.
+    ///
+    /// This private helper computes the intermediate value used by both `horizonHourAngle` and `hasSunriseSunset`.
+    /// Extracting this calculation eliminates code duplication and ensures consistent behavior.
+    ///
+    /// - Returns: The acos argument value. Valid when in range [-1, 1], invalid (polar day/night) otherwise.
+    private var horizonHourAngleArgument: Double {
+        let h0 = degreesToRadians(View.horizonAngleOffset)
+        let lat = degreesToRadians(latitude)
+        let dec = degreesToRadians(declination)
+        return (sin(h0) - sin(lat) * sin(dec)) / (cos(lat) * cos(dec))
+    }
+
+    /// The hour angle when the sun is at the horizon (sunrise/sunset).
+    ///
+    /// Calculates the hour angle corresponding to the Sun's position at the horizon, accounting for atmospheric
+    /// refraction and the Sun's apparent diameter. This value is used to determine sunrise and sunset times.
+    ///
+    /// **Warning**: Returns `NaN` when the Sun doesn't rise or set (polar regions during polar day/night).
+    /// Check `hasSunriseSunset` before using this value.
+    ///
+    /// - Returns: The horizon hour angle in degrees. Valid range is (0°, 180°) when sunrise/sunset exist.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var horizonHourAngle: Degrees {
+        return radiansToDegrees(acos(horizonHourAngleArgument))
+    }
+
+    /// Whether sunrise and sunset calculations are valid for this location and date.
+    ///
+    /// In polar regions during certain times of year, the Sun may never rise (polar night) or never set (midnight sun).
+    /// This property checks whether the horizon hour angle calculation is mathematically valid by verifying that
+    /// the argument to `acos()` is within the valid range [-1, 1].
+    ///
+    /// **Usage**: Always check this property before accessing `rise` or `set`:
+    ///
+    /// ```swift
+    /// if view.hasSunriseSunset {
+    ///     print("Sunrise:", view.rise)
+    ///     print("Sunset:", view.set)
+    /// } else {
+    ///     print("Polar day or polar night - no sunrise/sunset")
+    /// }
+    /// ```
+    ///
+    /// - Returns: `true` if sunrise and sunset can be calculated; `false` during polar day or polar night.
+    public var hasSunriseSunset: Bool {
+        let argument = horizonHourAngleArgument
+        return argument >= -1.0 && argument <= 1.0
+    }
 
     /// The Sun's ecliptic longitude at the given date.
     ///
@@ -367,7 +451,59 @@ public struct View: Sendable {
     }
 
     // MARK: - Solar Events
-    public var rise: Date { fatalError("Not implemented") }
-    public var noon: Date { fatalError("Not implemented") }
-    public var set: Date { fatalError("Not implemented") }
+
+    /// Time of sunrise for this location and date.
+    ///
+    /// Calculates when the Sun's upper edge appears to cross the horizon, accounting for atmospheric refraction
+    /// (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset of -0.83°
+    /// means sunrise occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
+    ///
+    /// **Accuracy**: Typically within ±2 minutes of actual sunrise time for mid-latitude locations.
+    ///
+    /// **Warning**: Returns an invalid date when the Sun doesn't rise (polar night). Always check `hasSunriseSunset`
+    /// before using this property in polar regions.
+    ///
+    /// - Returns: The Date and time of sunrise in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var rise: Date {
+        let noonView = solarTransit
+        let ht = noonView.horizonHourAngle
+        return self.atJulianDate(noonView.julianDate - ht / 360).date
+    }
+
+    /// Time of solar noon (when the Sun reaches its highest elevation) for this location and date.
+    ///
+    /// Solar noon is the moment when the Sun crosses the local meridian, reaching its maximum elevation for the day.
+    /// This typically doesn't coincide with 12:00 clock time due to the equation of time (up to ±16 minutes variation)
+    /// and longitude offset from the time zone's central meridian.
+    ///
+    /// **Accuracy**: Typically within ±1 minute of actual solar noon.
+    ///
+    /// - Returns: The Date and time of solar noon in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var noon: Date {
+        return solarTransit.date
+    }
+
+    /// Time of sunset for this location and date.
+    ///
+    /// Calculates when the Sun's upper edge appears to disappear below the horizon, accounting for atmospheric
+    /// refraction (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset
+    /// of -0.83° means sunset occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
+    ///
+    /// **Accuracy**: Typically within ±2 minutes of actual sunset time for mid-latitude locations.
+    ///
+    /// **Warning**: Returns an invalid date when the Sun doesn't set (midnight sun). Always check `hasSunriseSunset`
+    /// before using this property in polar regions.
+    ///
+    /// - Returns: The Date and time of sunset in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var set: Date {
+        let noonView = solarTransit
+        let ht = noonView.horizonHourAngle
+        return self.atJulianDate(noonView.julianDate + ht / 360).date
+    }
 }
