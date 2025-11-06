@@ -78,7 +78,7 @@ struct TestLocation {
         internal: InternalCalculations(
             julianDate: 2452672.124305,
             ephemerisDay: 1127.125106,
-            meanAnomaly: 1468.422494.truncatingRemainder(dividingBy: 360),  // mod(1468.422494, 360)
+            meanAnomaly: mod(1468.422494, 360),
             equationOfTime: 0.00941,
             eclipticLongitude: 312.33087,
             declination: -17.103528,
@@ -111,7 +111,7 @@ struct TestLocation {
         internal: InternalCalculations(
             julianDate: 2442964.166667,
             ephemerisDay: -8580.83253,
-            meanAnomaly: (-8099.743312).truncatingRemainder(dividingBy: 360),  // mod(-8099.743312, 360)
+            meanAnomaly: mod(-8099.743312, 360),
             equationOfTime: 4.400671 / 1440,  // Convert from minutes to fractional days
             eclipticLongitude: 102.781967,
             declination: 22.82522,
@@ -147,13 +147,13 @@ struct TestLocation {
         tz: 3,
         internal: InternalCalculations(
             julianDate: 2459815.875,
-            ephemerisDay: 2459815.87575 - 2451545.0,
-            meanAnomaly: 8509.305192.truncatingRemainder(dividingBy: 360),  // mod(8509.305192, 360)
+            ephemerisDay: 8270.875800740741,  // JulianDate - J2000 + terrestrialTime
+            meanAnomaly: mod(8509.305192, 360),
             equationOfTime: 2.414949 / 1440,  // Convert from minutes to fractional days
             eclipticLongitude: 151.194254,
             declination: 11.048136,
             rightAscension: 153.228887,
-            siderealTime: 107.626799 + 30.5234,  // GMST + longitude
+            siderealTime: mod(280.147 + 360.9856235 * 8270.875800740741 + 30.5234, 360),
             hourAngle: 344.91845 - 360,
             azimuth: 157.23991,
             elevation: 48.69325

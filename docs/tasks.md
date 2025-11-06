@@ -97,34 +97,34 @@
 **Add Swift-specific tests, then implement calculations to make tests pass**
 
 ### Swift-Specific Tests
-- [ ] Add test for mean anomaly range normalization [0, 360)
-- [ ] Add test for mean anomaly wrapping (e.g., 360.1° → 0.1°)
-- [ ] Add test for equationOfCenter has reasonable bounds (sanity check)
-- [ ] Add test for trueAnomaly = meanAnomaly + equationOfCenter relationship
-- [ ] Add test for ecliptic longitude range normalization [0, 360)
-- [ ] Add test for declination range [-90, 90]
-- [ ] Add test for right ascension range [0, 360)
-- [ ] Add test for calculations are deterministic (same inputs = same outputs)
+- [x] Add test for mean anomaly range normalization [0, 360)
+- [x] Add test for mean anomaly wrapping (e.g., 360.1° → 0.1°)
+- [x] Add test for equationOfCenter has reasonable bounds (sanity check)
+- [x] Add test for trueAnomaly = meanAnomaly + equationOfCenter relationship
+- [x] Add test for ecliptic longitude range normalization [0, 360)
+- [x] Add test for declination range [-90, 90]
+- [x] Add test for right ascension range [0, 360)
+- [x] Add test for calculations are deterministic (same inputs = same outputs)
 
 ### Implementation
-- [ ] Add astronomical constants to View: axialTilt, epochMeanAnomaly, meanAngularMotion, argumentOfPerihelion (per spec section 4.5)
-- [ ] Verify constants match spec values exactly
-- [ ] Implement `meanAnomaly` computed property
-- [ ] Verify ported meanAnomaly tests pass (Hemphill, Philadelphia, Kyiv)
-- [ ] Implement `equationOfCenter` computed property
-- [ ] Implement `trueAnomaly` computed property
-- [ ] Verify trueAnomaly = meanAnomaly + equationOfCenter relationship test passes
-- [ ] Implement `eclipticLongitude` computed property
-- [ ] Verify ported eclipticLongitude tests pass (all three locations)
-- [ ] Implement `declination` computed property
-- [ ] Verify ported declination tests pass (all three locations)
-- [ ] Implement `rightAscension` computed property
-- [ ] Verify ported rightAscension tests pass (all three locations)
-- [ ] Implement `siderealTime` computed property
-- [ ] Verify ported siderealTime tests pass (all three locations)
-- [ ] Implement `hourAngle` computed property
-- [ ] Verify ported hourAngle tests pass (all three locations)
-- [ ] Verify all Phase 3 Swift-specific tests pass
+- [x] Add astronomical constants to View: axialTilt, epochMeanAnomaly, meanAngularMotion, argumentOfPerihelion (per spec section 4.5)
+- [x] Verify constants match spec values exactly
+- [x] Implement `meanAnomaly` computed property
+- [x] Verify ported meanAnomaly tests pass (Hemphill, Philadelphia, Kyiv)
+- [x] Implement `equationOfCenter` computed property
+- [x] Implement `trueAnomaly` computed property
+- [x] Verify trueAnomaly = meanAnomaly + equationOfCenter relationship test passes
+- [x] Implement `eclipticLongitude` computed property
+- [x] Verify ported eclipticLongitude tests pass (all three locations)
+- [x] Implement `declination` computed property
+- [x] Verify ported declination tests pass (all three locations)
+- [x] Implement `rightAscension` computed property
+- [x] Verify ported rightAscension tests pass (all three locations)
+- [x] Implement `siderealTime` computed property
+- [x] Verify ported siderealTime tests pass (all three locations)
+- [x] Implement `hourAngle` computed property
+- [x] Verify ported hourAngle tests pass (all three locations)
+- [x] Verify all Phase 3 Swift-specific tests pass
 
 ---
 

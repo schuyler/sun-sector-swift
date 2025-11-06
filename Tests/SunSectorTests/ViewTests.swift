@@ -524,4 +524,92 @@ final class ViewTests: XCTestCase {
                        accuracy: ExpectedPrecision.set,
                        "Set time for \(loc.name)")
     }
+
+    // MARK: - Phase 3: Swift-specific tests for solar position calculations
+
+    func testMeanAnomalyRangeNormalization() {
+        // Test that mean anomaly is normalized to [0, 360)
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+        let meanAnomaly = view.meanAnomaly
+        XCTAssertGreaterThanOrEqual(meanAnomaly, 0.0, "Mean anomaly should be >= 0")
+        XCTAssertLessThan(meanAnomaly, 360.0, "Mean anomaly should be < 360")
+    }
+
+    func testMeanAnomalyWrapping() {
+        // Test that mean anomaly wraps correctly (e.g., 360.1° → 0.1°)
+        // Using a date far in the future to test wrapping
+        let futureDate = Date(timeIntervalSince1970: 4102444800) // 2100-01-01
+        let view = View(latitude: 30.0, longitude: -100.0, at: futureDate)
+        let meanAnomaly = view.meanAnomaly
+        XCTAssertGreaterThanOrEqual(meanAnomaly, 0.0, "Mean anomaly should wrap to >= 0")
+        XCTAssertLessThan(meanAnomaly, 360.0, "Mean anomaly should wrap to < 360")
+    }
+
+    func testEquationOfCenterBounds() {
+        // Equation of center should have reasonable bounds (sanity check)
+        // Maximum value is approximately ±1.9148° (the first coefficient)
+        let loc = TestLocation.philadelphia
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+        let eoc = view.equationOfCenter
+        XCTAssertGreaterThan(eoc, -2.0, "Equation of center should be > -2°")
+        XCTAssertLessThan(eoc, 2.0, "Equation of center should be < 2°")
+    }
+
+    func testTrueAnomalyRelationship() {
+        // Test that trueAnomaly = meanAnomaly + equationOfCenter (modulo 360)
+        let loc = TestLocation.kyiv
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+        let expected = (view.meanAnomaly + view.equationOfCenter).truncatingRemainder(dividingBy: 360)
+        let normalized = expected < 0 ? expected + 360 : expected
+        XCTAssertEqual(view.trueAnomaly, normalized, accuracy: 1e-10,
+                       "True anomaly should equal mean anomaly + equation of center")
+    }
+
+    func testEclipticLongitudeRange() {
+        // Test that ecliptic longitude is normalized to [0, 360)
+        let loc = TestLocation.hemphill
+        let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+        let el = view.eclipticLongitude
+        XCTAssertGreaterThanOrEqual(el, 0.0, "Ecliptic longitude should be >= 0")
+        XCTAssertLessThan(el, 360.0, "Ecliptic longitude should be < 360")
+    }
+
+    func testDeclinationRange() {
+        // Test that declination is in range [-90, 90]
+        let testLocations = [TestLocation.hemphill, TestLocation.philadelphia, TestLocation.kyiv]
+        for loc in testLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+            let decl = view.declination
+            XCTAssertGreaterThanOrEqual(decl, -90.0, "Declination should be >= -90° for \(loc.name)")
+            XCTAssertLessThanOrEqual(decl, 90.0, "Declination should be <= 90° for \(loc.name)")
+        }
+    }
+
+    func testRightAscensionRange() {
+        // Test that right ascension is in range [0, 360)
+        let testLocations = [TestLocation.hemphill, TestLocation.philadelphia, TestLocation.kyiv]
+        for loc in testLocations {
+            let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+            let ra = view.rightAscension
+            XCTAssertGreaterThanOrEqual(ra, 0.0, "Right ascension should be >= 0° for \(loc.name)")
+            XCTAssertLessThan(ra, 360.0, "Right ascension should be < 360° for \(loc.name)")
+        }
+    }
+
+    func testCalculationsDeterministic() {
+        // Test that calculations are deterministic (same inputs = same outputs)
+        let loc = TestLocation.philadelphia
+        let view1 = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+        let view2 = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
+
+        XCTAssertEqual(view1.meanAnomaly, view2.meanAnomaly, accuracy: 1e-12)
+        XCTAssertEqual(view1.equationOfCenter, view2.equationOfCenter, accuracy: 1e-12)
+        XCTAssertEqual(view1.trueAnomaly, view2.trueAnomaly, accuracy: 1e-12)
+        XCTAssertEqual(view1.eclipticLongitude, view2.eclipticLongitude, accuracy: 1e-12)
+        XCTAssertEqual(view1.declination, view2.declination, accuracy: 1e-12)
+        XCTAssertEqual(view1.rightAscension, view2.rightAscension, accuracy: 1e-12)
+        XCTAssertEqual(view1.siderealTime, view2.siderealTime, accuracy: 1e-12)
+        XCTAssertEqual(view1.hourAngle, view2.hourAngle, accuracy: 1e-12)
+    }
 }

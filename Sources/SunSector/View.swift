@@ -169,14 +169,145 @@ public struct View: Sendable {
     private static let y2kJulianDate: JulianDate = 2451545.0
     private static let terrestrialTime: Double = 69184 / msPerDay
 
+    // Astronomical constants (from https://www.aa.quae.nl/en/reken/zonpositie.html)
+    private static let axialTilt: Degrees = 23.4393
+    private static let epochMeanAnomaly: Degrees = 357.5291
+    private static let meanAngularMotion: Double = 0.98560028
+    private static let argumentOfPerihelion: Degrees = 102.9373
+    private static let siderealTimeAtEpoch: Degrees = 280.147
+    private static let siderealRotationPerDay: Double = 360.9856235
+
     // MARK: - Intermediate Calculations
-    public var meanAnomaly: Degrees { fatalError("Not implemented") }
+
+    /// The Sun's mean anomaly at the given date.
+    ///
+    /// Mean anomaly is the angle from perihelion (closest point to Earth) along the Sun's mean orbit,
+    /// computed by adding the Sun's mean motion since the J2000 epoch to the epoch mean anomaly.
+    /// This intermediate value is used to calculate the true anomaly via the equation of center.
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 1)
+    public var meanAnomaly: Degrees {
+        let totalAnomaly = View.epochMeanAnomaly + View.meanAngularMotion * ephemerisDay
+        return mod(totalAnomaly, 360)
+    }
+
+    /// The Sun's equation of center at the given date.
+    ///
+    /// Equation of center is the difference between the Sun's true anomaly and its mean anomaly,
+    /// accounting for the eccentricity of Earth's elliptical orbit. It represents the correction
+    /// needed to convert the mean orbital position to the actual observed position.
+    ///
+    /// - Returns: A value in degrees. Typically ranges within approximately -1.9 to +1.9 degrees.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 1)
+    public var equationOfCenter: Degrees {
+        let m = degreesToRadians(meanAnomaly)
+        // Fourier coefficients for equation of center: c[0]*sin(M) + c[1]*sin(2M) + c[2]*sin(3M)
+        // These approximate the effects of Earth's orbital eccentricity on solar position
+        let c = [1.9148, 0.02, 0.0003]  // coefficients in degrees
+        return c[0] * sin(m) + c[1] * sin(2 * m) + c[2] * sin(3 * m)
+    }
+
+    /// The Sun's true anomaly at the given date.
+    ///
+    /// True anomaly is the actual angular position of the Sun in its orbit measured from perihelion.
+    /// It is calculated by adding the equation of center to the mean anomaly, providing the Sun's
+    /// actual position rather than its mean position on the elliptical orbit.
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 1)
+    public var trueAnomaly: Degrees {
+        return mod(meanAnomaly + equationOfCenter, 360)
+    }
+
     public var equationOfTime: Double { fatalError("Not implemented") }
-    public var eclipticLongitude: Degrees { fatalError("Not implemented") }
-    public var declination: Degrees { fatalError("Not implemented") }
-    public var rightAscension: Degrees { fatalError("Not implemented") }
-    public var siderealTime: Degrees { fatalError("Not implemented") }
-    public var hourAngle: Degrees { fatalError("Not implemented") }
+
+    /// The Sun's ecliptic longitude at the given date.
+    ///
+    /// Ecliptic longitude is the Sun's angular position measured along the ecliptic plane
+    /// (Earth's orbital plane) from the vernal equinox. It combines the argument of perihelion
+    /// (the angle to perihelion within the ellipse) with the true anomaly and accounts for
+    /// the Earth-Sun vector orientation.
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 1)
+    public var eclipticLongitude: Degrees {
+        return mod(View.argumentOfPerihelion + trueAnomaly + 180, 360)
+    }
+
+    private var sun: (declination: Degrees, rightAscension: Degrees) {
+        let axialTilt = degreesToRadians(View.axialTilt)
+        let l = degreesToRadians(eclipticLongitude)
+
+        let decl = asin(sin(axialTilt) * sin(l))
+        let ra = atan2(sin(l) * cos(axialTilt), cos(l))
+
+        return (declination: radiansToDegrees(decl),
+                rightAscension: radiansToDegrees(ra))
+    }
+
+    /// The Sun's declination at the given date.
+    ///
+    /// Declination is the Sun's angular distance from the celestial equator, measured northward (positive)
+    /// or southward (negative). It is derived from the ecliptic longitude by projecting onto the celestial
+    /// equatorial plane, accounting for Earth's axial tilt.
+    ///
+    /// - Returns: A value in degrees, ranging from approximately -23.44° (winter solstice) to +23.44° (summer solstice).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 2)
+    public var declination: Degrees {
+        return sun.declination
+    }
+
+    /// The Sun's right ascension at the given date.
+    ///
+    /// Right ascension is the Sun's angular position measured eastward along the celestial equator from
+    /// the vernal equinox. It is calculated from the ecliptic longitude using a coordinate transformation
+    /// that accounts for Earth's axial tilt.
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 2)
+    public var rightAscension: Degrees {
+        let ra = sun.rightAscension
+        // atan2 returns values in (-180, 180], normalize to [0, 360) for conventional astronomical representation
+        return ra < 0 ? ra + 360 : ra
+    }
+
+    /// The local mean sidereal time at the given date and location.
+    ///
+    /// Sidereal time measures the rotation of Earth relative to the stars (the distant celestial sphere),
+    /// rather than the Sun. It combines the sidereal time at the J2000 epoch, the accumulated Earth rotation,
+    /// and the observer's longitude (for local time rather than Greenwich time).
+    ///
+    /// - Returns: A value in degrees, normalized to the range [0, 360).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 3)
+    public var siderealTime: Degrees {
+        return mod(View.siderealTimeAtEpoch +
+                   View.siderealRotationPerDay * ephemerisDay +
+                   longitude, 360)
+    }
+
+    /// The Sun's hour angle at the observer's location.
+    ///
+    /// Hour angle is the angular distance between the Sun and the local meridian, measured westward
+    /// (positive values) or eastward (negative values). It represents how far the Sun has rotated
+    /// past the meridian and is used to calculate azimuth and elevation.
+    ///
+    /// - Returns: A value in degrees, normalized to the range (-180, 180]. Positive values indicate
+    ///   the Sun is west of the meridian (afternoon), negative values indicate east of the meridian (morning).
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 3)
+    public var hourAngle: Degrees {
+        let ha = siderealTime - rightAscension
+        // Normalize to (-180, 180] to represent hours as signed offsets from the meridian
+        return ha < 180 ? ha : ha - 360
+    }
 
     // MARK: - Primary Solar Position
     public var azimuth: Degrees { fatalError("Not implemented") }
