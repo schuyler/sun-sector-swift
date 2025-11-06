@@ -1,6 +1,22 @@
 import Foundation
 @testable import SunSector
 
+/// Helper function to parse ISO 8601 date strings with timezone offsets.
+/// Matches JavaScript's `new Date("2003-02-01T08:59:00-06:00")` behavior.
+fileprivate func date(_ iso8601String: String) -> Date {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    if let date = formatter.date(from: iso8601String) {
+        return date
+    }
+    // Fallback without fractional seconds
+    formatter.formatOptions = [.withInternetDateTime]
+    guard let date = formatter.date(from: iso8601String) else {
+        fatalError("Invalid ISO 8601 date string: \(iso8601String)")
+    }
+    return date
+}
+
 /// Test fixture data matching the TypeScript `places` structure.
 /// Reference: sun-sector/tests/sun-sector.ts lines 23-98
 ///
@@ -57,7 +73,7 @@ struct TestLocation {
         name: "Hemphill, TX",
         latitude: Degrees(31.34635),
         longitude: Degrees(-93.82015),
-        when: Date(timeIntervalSince1970: 1044108540),
+        when: date("2003-02-01T08:59:00-06:00"),
         tz: -6,
         internal: InternalCalculations(
             julianDate: 2452672.124305,
@@ -73,9 +89,9 @@ struct TestLocation {
             elevation: 20.19
         ),
         times: Times(
-            rise: Date(timeIntervalSince1970: 1044102480),   // 2003-02-01T07:08:00-06:00
-            noon: Date(timeIntervalSince1970: 1044118080),   // 2003-02-01T12:28:00-06:00
-            set: Date(timeIntervalSince1970: 1044133800)     // 2003-02-01T17:50:00-06:00
+            rise: date("2003-02-01T07:08:00-06:00"),
+            noon: date("2003-02-01T12:28:00-06:00"),
+            set: date("2003-02-01T17:50:00-06:00")
         )
     )
 
@@ -90,7 +106,7 @@ struct TestLocation {
         name: "Philadelphia, PA",
         latitude: Degrees(39.949444),
         longitude: Degrees(-75.150278),
-        when: Date(timeIntervalSince1970: 205347600),
+        when: date("1976-07-04T12:00:00-04:00"),
         tz: -4,
         internal: InternalCalculations(
             julianDate: 2442964.166667,
@@ -106,9 +122,9 @@ struct TestLocation {
             elevation: 68.044698
         ),
         times: Times(
-            rise: Date(timeIntervalSince1970: 205324033),   // 1976-07-04T05:37:13-04:00
-            noon: Date(timeIntervalSince1970: 205351500),   // 1976-07-04T13:05:00-04:00
-            set: Date(timeIntervalSince1970: 205378966)     // 1976-07-04T20:32:46-04:00
+            rise: date("1976-07-04T05:37:13-04:00"),
+            noon: date("1976-07-04T13:05:00-04:00"),
+            set: date("1976-07-04T20:32:46-04:00")
         )
     )
 
@@ -127,7 +143,7 @@ struct TestLocation {
         name: "Kyiv, Ukraine",
         latitude: Degrees(50.4501),
         longitude: Degrees(30.5234),
-        when: Date(timeIntervalSince1970: 1661335200),
+        when: date("2022-08-24T12:00:00+03:00"),
         tz: 3,
         internal: InternalCalculations(
             julianDate: 2459815.875,
@@ -143,9 +159,9 @@ struct TestLocation {
             elevation: 48.69325
         ),
         times: Times(
-            rise: Date(timeIntervalSince1970: 1661314783),   // 2022-08-24T05:59:43+03:00
-            noon: Date(timeIntervalSince1970: 1661340019),   // 2022-08-24T13:00:19+03:00
-            set: Date(timeIntervalSince1970: 1661365191)     // 2022-08-24T19:59:51+03:00
+            rise: date("2022-08-24T05:59:43+03:00"),
+            noon: date("2022-08-24T13:00:19+03:00"),
+            set: date("2022-08-24T19:59:51+03:00")
         )
     )
 

@@ -30,6 +30,10 @@ struct ExpectedPrecision {
     static let noon: TimeInterval = 60.0         // ±1 minute (solar transit)
     static let rise: TimeInterval = 90.0         // ±1.5 minutes
     static let set: TimeInterval = 90.0          // ±1.5 minutes
+
+    // Date conversion precision (seconds)
+    static let dateRoundTrip: TimeInterval = 0.001  // ±1 millisecond
+    static let unixTimeMatch: TimeInterval = 0.001  // ±1 millisecond
 }
 
 /// Tests for View calculations including solar position (azimuth, elevation) and solar events (rise, noon, set).
@@ -49,6 +53,128 @@ struct ExpectedPrecision {
 /// Intermediate calculations are checked to ensure algorithm correctness at each step.
 /// Final results (position and times) are checked with relaxed tolerances matching NREL accuracy.
 final class ViewTests: XCTestCase {
+
+    // MARK: - Swift-Specific Foundation Tests
+
+    /// Tests View initialization with default date parameter
+    func testViewInitializationWithDefaultDate() {
+        let beforeInit = Date()
+        let view = View(latitude: 40.0, longitude: -75.0)
+        let afterInit = Date()
+
+        // The default date should be approximately now
+        XCTAssertGreaterThanOrEqual(view.date, beforeInit)
+        XCTAssertLessThanOrEqual(view.date, afterInit)
+        XCTAssertEqual(view.latitude, 40.0)
+        XCTAssertEqual(view.longitude, -75.0)
+    }
+
+    /// Tests View accepts boundary latitude values
+    func testViewLatitudeBoundaryValues() {
+        // Should succeed for -90° (South Pole)
+        let southPole = View(latitude: -90.0, longitude: 0.0, at: Date())
+        XCTAssertEqual(southPole.latitude, -90.0)
+
+        // Should succeed for 90° (North Pole)
+        let northPole = View(latitude: 90.0, longitude: 0.0, at: Date())
+        XCTAssertEqual(northPole.latitude, 90.0)
+    }
+
+    // NOTE: Testing precondition failures requires special test configuration
+    // and is not easily done with standard XCTest. The precondition is verified
+    // to exist in the implementation, but runtime testing is skipped.
+    // Precondition: latitude must be in range [-90, 90]
+
+    /// Tests .at() method returns new View with same location, different time
+    func testAtMethodPreservesLocation() {
+        let originalDate = Date(timeIntervalSince1970: 1000000000) // 2001-09-09
+        let newDate = Date(timeIntervalSince1970: 1500000000)      // 2017-07-14
+
+        let original = View(latitude: 40.0, longitude: -75.0, at: originalDate)
+        let updated = original.at(newDate)
+
+        // Location should be preserved
+        XCTAssertEqual(updated.latitude, original.latitude)
+        XCTAssertEqual(updated.longitude, original.longitude)
+
+        // Date should be updated
+        XCTAssertEqual(updated.date, newDate)
+        XCTAssertNotEqual(updated.date, original.date)
+    }
+
+    /// Tests .atJulianDate() method correctly converts known Julian dates
+    func testAtJulianDateConvertsCorrectly() {
+        let view = View(latitude: 40.0, longitude: -75.0, at: Date())
+
+        // Known Julian dates for validation:
+        // Unix epoch (1970-01-01 00:00:00 UTC) = JD 2440587.5
+        // J2000 epoch (2000-01-01 12:00:00 UTC) = JD 2451545.0
+
+        let unixEpochJD: JulianDate = 2440587.5
+        let unixEpochView = view.atJulianDate(unixEpochJD)
+        XCTAssertEqual(unixEpochView.date.timeIntervalSince1970, 0.0, accuracy: 1.0,
+                       "Unix epoch Julian date conversion")
+
+        let j2000JD: JulianDate = 2451545.0
+        let j2000View = view.atJulianDate(j2000JD)
+        let j2000UnixTime = Date(timeIntervalSince1970: 946728000).timeIntervalSince1970
+        XCTAssertEqual(j2000View.date.timeIntervalSince1970, j2000UnixTime, accuracy: 1.0,
+                       "J2000 epoch Julian date conversion")
+
+        // Location should be preserved
+        XCTAssertEqual(unixEpochView.latitude, view.latitude)
+        XCTAssertEqual(unixEpochView.longitude, view.longitude)
+    }
+
+    /// Tests .atJulianDate() method with round-trip conversion
+    func testAtJulianDateRoundTrip() {
+        let originalDate = Date(timeIntervalSince1970: 1000000000) // 2001-09-09
+        let view = View(latitude: 40.0, longitude: -75.0, at: originalDate)
+
+        // Convert to Julian date and back
+        let jd = view.julianDate
+        let roundTrip = view.atJulianDate(jd)
+
+        // Should get approximately the same date (within millisecond precision)
+        XCTAssertEqual(roundTrip.date.timeIntervalSince1970,
+                       originalDate.timeIntervalSince1970,
+                       accuracy: ExpectedPrecision.dateRoundTrip)
+
+        // Location should be preserved
+        XCTAssertEqual(roundTrip.latitude, view.latitude)
+        XCTAssertEqual(roundTrip.longitude, view.longitude)
+    }
+
+    /// Tests Julian date ↔ Date conversions are reversible
+    func testJulianDateConversionsReversible() {
+        let testDates = [
+            Date(timeIntervalSince1970: 0),           // Unix epoch (1970-01-01)
+            Date(timeIntervalSince1970: 946684800),   // Y2K (2000-01-01)
+            Date(timeIntervalSince1970: 1000000000),  // 2001-09-09
+            Date(timeIntervalSince1970: 1672531200)   // 2023-01-01
+        ]
+
+        for testDate in testDates {
+            let view = View(latitude: 0.0, longitude: 0.0, at: testDate)
+            let jd = view.julianDate
+            let backToDate = view.atJulianDate(jd)
+
+            XCTAssertEqual(backToDate.date.timeIntervalSince1970,
+                          testDate.timeIntervalSince1970,
+                          accuracy: ExpectedPrecision.dateRoundTrip,
+                          "Round-trip failed for date: \(testDate)")
+        }
+    }
+
+    /// Tests unixTime matches Date.timeIntervalSince1970
+    func testUnixTimeMatchesDateTimeInterval() {
+        let testDate = Date(timeIntervalSince1970: 1000000000)
+        let view = View(latitude: 40.0, longitude: -75.0, at: testDate)
+
+        // unixTime should be in milliseconds
+        let expectedUnixTimeMs = testDate.timeIntervalSince1970 * 1000.0
+        XCTAssertEqual(view.unixTime, expectedUnixTimeMs, accuracy: ExpectedPrecision.unixTimeMatch)
+    }
 
     // MARK: - Hemphill, TX Tests
 
@@ -75,7 +201,7 @@ final class ViewTests: XCTestCase {
     func testHemphillMeanAnomaly() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.meanAnomaly.value, loc.internal.meanAnomaly,
+        XCTAssertEqual(view.meanAnomaly, loc.internal.meanAnomaly,
                        accuracy: ExpectedPrecision.meanAnomaly,
                        "Mean anomaly for \(loc.name)")
     }
@@ -91,7 +217,7 @@ final class ViewTests: XCTestCase {
     func testHemphillEclipticLongitude() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.eclipticLongitude.value, loc.internal.eclipticLongitude,
+        XCTAssertEqual(view.eclipticLongitude, loc.internal.eclipticLongitude,
                        accuracy: ExpectedPrecision.eclipticLongitude,
                        "Ecliptic longitude for \(loc.name)")
     }
@@ -99,7 +225,7 @@ final class ViewTests: XCTestCase {
     func testHemphillDeclination() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.declination.value, loc.internal.declination,
+        XCTAssertEqual(view.declination, loc.internal.declination,
                        accuracy: ExpectedPrecision.declination,
                        "Declination for \(loc.name)")
     }
@@ -107,7 +233,7 @@ final class ViewTests: XCTestCase {
     func testHemphillSiderealTime() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.siderealTime.value, loc.internal.siderealTime,
+        XCTAssertEqual(view.siderealTime, loc.internal.siderealTime,
                        accuracy: ExpectedPrecision.siderealTime,
                        "Sidereal time for \(loc.name)")
     }
@@ -115,7 +241,7 @@ final class ViewTests: XCTestCase {
     func testHemphillHourAngle() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.hourAngle.value, loc.internal.hourAngle,
+        XCTAssertEqual(view.hourAngle, loc.internal.hourAngle,
                        accuracy: ExpectedPrecision.hourAngle,
                        "Hour angle for \(loc.name)")
     }
@@ -123,7 +249,7 @@ final class ViewTests: XCTestCase {
     func testHemphillAzimuth() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.azimuth.value, loc.internal.azimuth,
+        XCTAssertEqual(view.azimuth, loc.internal.azimuth,
                        accuracy: ExpectedPrecision.azimuth,
                        "Azimuth for \(loc.name)")
     }
@@ -131,7 +257,7 @@ final class ViewTests: XCTestCase {
     func testHemphillElevation() {
         let loc = TestLocation.hemphill
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.elevation.value, loc.internal.elevation,
+        XCTAssertEqual(view.elevation, loc.internal.elevation,
                        accuracy: ExpectedPrecision.elevation,
                        "Elevation for \(loc.name)")
     }
@@ -184,7 +310,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaMeanAnomaly() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.meanAnomaly.value, loc.internal.meanAnomaly,
+        XCTAssertEqual(view.meanAnomaly, loc.internal.meanAnomaly,
                        accuracy: ExpectedPrecision.meanAnomaly,
                        "Mean anomaly for \(loc.name)")
     }
@@ -200,7 +326,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaEclipticLongitude() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.eclipticLongitude.value, loc.internal.eclipticLongitude,
+        XCTAssertEqual(view.eclipticLongitude, loc.internal.eclipticLongitude,
                        accuracy: ExpectedPrecision.eclipticLongitude,
                        "Ecliptic longitude for \(loc.name)")
     }
@@ -208,7 +334,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaDeclination() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.declination.value, loc.internal.declination,
+        XCTAssertEqual(view.declination, loc.internal.declination,
                        accuracy: ExpectedPrecision.declination,
                        "Declination for \(loc.name)")
     }
@@ -217,7 +343,7 @@ final class ViewTests: XCTestCase {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
         if let expected = loc.internal.rightAscension {
-            XCTAssertEqual(view.rightAscension.value, expected,
+            XCTAssertEqual(view.rightAscension, expected,
                            accuracy: ExpectedPrecision.rightAscension,
                            "Right ascension for \(loc.name)")
         }
@@ -226,7 +352,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaSiderealTime() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.siderealTime.value, loc.internal.siderealTime,
+        XCTAssertEqual(view.siderealTime, loc.internal.siderealTime,
                        accuracy: ExpectedPrecision.siderealTime,
                        "Sidereal time for \(loc.name)")
     }
@@ -234,7 +360,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaHourAngle() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.hourAngle.value, loc.internal.hourAngle,
+        XCTAssertEqual(view.hourAngle, loc.internal.hourAngle,
                        accuracy: ExpectedPrecision.hourAngle,
                        "Hour angle for \(loc.name)")
     }
@@ -242,7 +368,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaAzimuth() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.azimuth.value, loc.internal.azimuth,
+        XCTAssertEqual(view.azimuth, loc.internal.azimuth,
                        accuracy: ExpectedPrecision.azimuth,
                        "Azimuth for \(loc.name)")
     }
@@ -250,7 +376,7 @@ final class ViewTests: XCTestCase {
     func testPhiladelphiaElevation() {
         let loc = TestLocation.philadelphia
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.elevation.value, loc.internal.elevation,
+        XCTAssertEqual(view.elevation, loc.internal.elevation,
                        accuracy: ExpectedPrecision.elevation,
                        "Elevation for \(loc.name)")
     }
@@ -304,7 +430,7 @@ final class ViewTests: XCTestCase {
     func testKyivMeanAnomaly() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.meanAnomaly.value, loc.internal.meanAnomaly,
+        XCTAssertEqual(view.meanAnomaly, loc.internal.meanAnomaly,
                        accuracy: ExpectedPrecision.meanAnomaly,
                        "Mean anomaly for \(loc.name)")
     }
@@ -320,7 +446,7 @@ final class ViewTests: XCTestCase {
     func testKyivEclipticLongitude() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.eclipticLongitude.value, loc.internal.eclipticLongitude,
+        XCTAssertEqual(view.eclipticLongitude, loc.internal.eclipticLongitude,
                        accuracy: ExpectedPrecision.eclipticLongitude,
                        "Ecliptic longitude for \(loc.name)")
     }
@@ -328,7 +454,7 @@ final class ViewTests: XCTestCase {
     func testKyivDeclination() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.declination.value, loc.internal.declination,
+        XCTAssertEqual(view.declination, loc.internal.declination,
                        accuracy: ExpectedPrecision.declination,
                        "Declination for \(loc.name)")
     }
@@ -337,7 +463,7 @@ final class ViewTests: XCTestCase {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
         if let expected = loc.internal.rightAscension {
-            XCTAssertEqual(view.rightAscension.value, expected,
+            XCTAssertEqual(view.rightAscension, expected,
                            accuracy: ExpectedPrecision.rightAscension,
                            "Right ascension for \(loc.name)")
         }
@@ -346,7 +472,7 @@ final class ViewTests: XCTestCase {
     func testKyivSiderealTime() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.siderealTime.value, loc.internal.siderealTime,
+        XCTAssertEqual(view.siderealTime, loc.internal.siderealTime,
                        accuracy: ExpectedPrecision.siderealTime,
                        "Sidereal time for \(loc.name)")
     }
@@ -354,7 +480,7 @@ final class ViewTests: XCTestCase {
     func testKyivHourAngle() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.hourAngle.value, loc.internal.hourAngle,
+        XCTAssertEqual(view.hourAngle, loc.internal.hourAngle,
                        accuracy: ExpectedPrecision.hourAngle,
                        "Hour angle for \(loc.name)")
     }
@@ -362,7 +488,7 @@ final class ViewTests: XCTestCase {
     func testKyivAzimuth() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.azimuth.value, loc.internal.azimuth,
+        XCTAssertEqual(view.azimuth, loc.internal.azimuth,
                        accuracy: ExpectedPrecision.azimuth,
                        "Azimuth for \(loc.name)")
     }
@@ -370,7 +496,7 @@ final class ViewTests: XCTestCase {
     func testKyivElevation() {
         let loc = TestLocation.kyiv
         let view = View(latitude: loc.latitude, longitude: loc.longitude, at: loc.when)
-        XCTAssertEqual(view.elevation.value, loc.internal.elevation,
+        XCTAssertEqual(view.elevation, loc.internal.elevation,
                        accuracy: ExpectedPrecision.elevation,
                        "Elevation for \(loc.name)")
     }

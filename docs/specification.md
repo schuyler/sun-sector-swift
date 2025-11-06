@@ -6,7 +6,7 @@ This document specifies the Swift port of the `sun-sector` TypeScript library, w
 
 ### Source Material
 
-- **Original Library**: [sun-sector](https://github.com/schuyler/sun-sector) (TypeScript)
+- **Original Library**: [sun-sector](./sun-sector/) (TypeScript)
 - **Algorithm Source**: Louis Strous's [Astronomy Answers - Solar Position](https://www.aa.quae.nl/en/reken/zonpositie.html)
 - **Validation**: NREL Solar Position Calculator and NOAA Solar Calculator
 

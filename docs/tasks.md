@@ -61,31 +61,34 @@
 **Add Swift-specific tests, then implement to make tests pass**
 
 ### Swift-Specific Tests
-- [ ] Add test for View initialization with default date (`Date()`)
-- [ ] Add test for View latitude boundary values (-90° and 90° should succeed)
-- [ ] Add test for View latitude validation precondition (< -90° or > 90° should fail)
-- [ ] Add test for `.at()` method returns new View with same location, different time
-- [ ] Add test for `.atJulianDate()` method with round-trip (Date → JulianDate → Date)
-- [ ] Add test for Julian date ↔ Date conversions are reversible
-- [ ] Add test for unixTime matches Date.timeIntervalSince1970
+- [x] Add test for View initialization with default date (`Date()`)
+- [x] Add test for View latitude boundary values (-90° and 90° should succeed)
+- [x] Add test for View latitude validation precondition (documented as skipped - XCTest limitation)
+- [x] Add test for `.at()` method returns new View with same location, different time
+- [x] Add test for `.atJulianDate()` method correctness with known Julian dates
+- [x] Add test for `.atJulianDate()` method with round-trip (Date → JulianDate → Date)
+- [x] Add test for Julian date ↔ Date conversions are reversible
+- [x] Add test for unixTime matches Date.timeIntervalSince1970
 
 ### Implementation
-- [ ] Implement `View` struct with stored properties (latitude, longitude, date)
-- [ ] Add `@frozen` attribute to View
-- [ ] Implement View `init(latitude:longitude:at:)` with latitude validation precondition (no wrapper type, just `Double`)
-- [ ] Add default parameter `at date: Date = Date()` to initializer
-- [ ] Implement `Sendable` conformance for View
-- [ ] Add private time conversion constants (msPerDay, unixEpochJulianDate, y2kJulianDate, terrestrialTime)
-- [ ] Implement `unixTime` computed property
-- [ ] Implement `julianDate` computed property with Unix epoch → Julian date conversion
-- [ ] Implement `ephemerisDay` computed property (days since J2000.0 epoch)
-- [ ] Implement `.at(_ date: Date) -> View` method
-- [ ] Implement `.atJulianDate(_ jd: JulianDate) -> View` method with Julian → Date conversion
-- [ ] Verify View initialization tests pass (default date, boundary values, validation)
-- [ ] Verify time conversion round-trip tests pass
-- [ ] Verify unixTime property test passes
-- [ ] Verify ported julianDate tests pass (Hemphill, Philadelphia, Kyiv)
-- [ ] Verify ported ephemerisDay tests pass (all three locations)
+- [x] Implement `View` struct with stored properties (latitude, longitude, date)
+- [x] Add `@frozen` attribute to View
+- [x] Implement View `init(latitude:longitude:at:)` with latitude validation precondition
+- [x] Add default parameter `at date: Date = Date()` to initializer
+- [x] Implement `Sendable` conformance for View
+- [x] Add private time conversion constants (msPerDay, unixEpochJulianDate, y2kJulianDate, terrestrialTime)
+- [x] Implement `unixTime` computed property (returns Double in milliseconds)
+- [x] Implement `julianDate` computed property with Unix epoch → Julian date conversion
+- [x] Implement `ephemerisDay` computed property (days since J2000.0 epoch)
+- [x] Implement `.at(_ date: Date) -> View` method
+- [x] Implement `.atJulianDate(_ jd: JulianDate) -> View` method with Julian → Date conversion
+- [x] Add comprehensive DocC documentation for all public APIs
+- [x] Refactor TestFixtures.swift to use ISO 8601 date strings (corrects timezone bugs)
+- [x] Verify View initialization tests pass (default date, boundary values)
+- [x] Verify time conversion round-trip tests pass
+- [x] Verify unixTime property test passes
+- [x] Verify ported julianDate tests pass (Hemphill, Philadelphia, Kyiv)
+- [x] Verify ported ephemerisDay tests pass (all three locations)
 
 ---
 
