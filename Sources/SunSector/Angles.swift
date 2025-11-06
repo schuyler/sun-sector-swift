@@ -15,13 +15,15 @@ public typealias Radians = Double
 
 /// A time measurement in Julian Date format.
 ///
-/// Julian Date is a continuous count of days since the beginning of the Julian period.
-/// Used in astronomical calculations for precise time representation.
+/// Julian Date is a continuous count of days since noon on January 1, 4713 BCE in the Julian calendar.
+/// This is the standard time scale used in astronomical calculations for precise time representation.
 public typealias JulianDate = Double
 
 // MARK: - Conversion Functions
 
 /// Converts an angle from degrees to radians.
+///
+/// Uses the formula: radians = degrees × π / 180
 ///
 /// - Parameter degrees: The angle in degrees.
 /// - Returns: The equivalent angle in radians.
@@ -30,6 +32,8 @@ public func degreesToRadians(_ degrees: Degrees) -> Radians {
 }
 
 /// Converts an angle from radians to degrees.
+///
+/// Uses the formula: degrees = radians × 180 / π
 ///
 /// - Parameter radians: The angle in radians.
 /// - Returns: The equivalent angle in degrees.

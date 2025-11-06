@@ -1,9 +1,62 @@
 import Foundation
 
+/// An observer at a geographic location for solar position and event calculations.
+///
+/// The View struct represents an observer at a specific latitude and longitude on Earth at a given date and time.
+/// It provides comprehensive solar calculations including the Sun's position (azimuth and elevation),
+/// solar events (sunrise, noon, and sunset), and intermediate astronomical values.
+///
+/// ## Algorithm Reference
+///
+/// Solar position calculations follow the algorithm documented at https://www.aa.quae.nl/en/reken/zonpositie.html,
+/// which is based on the NOAA Solar Position Algorithm and adapted from standard astronomical formulas.
+///
+/// ## Accuracy
+///
+/// For mid-latitude locations:
+/// - Azimuth and elevation: Typically accurate to within ±0.01°
+/// - Sunrise/sunset times: Typically within ±2 minutes
+/// - Solar noon time: Typically within ±1 minute
+///
+/// Accuracy may vary near the poles and during twilight conditions.
+///
+/// # Examples
+///
+/// Calculate solar position at a location:
+/// ```swift
+/// let view = View(latitude: 40.7128, longitude: -74.0060)  // New York City
+/// print("Azimuth: \(view.azimuth)°")
+/// print("Elevation: \(view.elevation)°")
+/// ```
+///
+/// Calculate solar events for a specific date:
+/// ```swift
+/// var components = DateComponents(year: 2024, month: 6, day: 21)
+/// let summerSolstice = Calendar.current.date(from: components)!
+/// let view = View(latitude: 40.7128, longitude: -74.0060, at: summerSolstice)
+/// if view.hasSunriseSunset {
+///     print("Sunrise: \(view.rise)")
+///     print("Sunset: \(view.set)")
+/// }
+/// ```
 @frozen
 public struct View: Sendable {
+    /// The observer's geographic latitude in degrees.
+    ///
+    /// Ranges from -90° (South Pole) to 90° (North Pole). This value must be valid
+    /// at initialization or the struct will not be created.
     public let latitude: Degrees
+
+    /// The observer's geographic longitude in degrees.
+    ///
+    /// Ranges from -180° (west) to 180° (east). Positive values represent east of the Prime Meridian,
+    /// negative values represent west.
     public let longitude: Degrees
+
+    /// The date and time for which solar calculations are performed.
+    ///
+    /// All solar position and event calculations are relative to this date and time.
+    /// Use the ``at(_:)`` and ``atJulianDate(_:)`` methods to calculate values for different times.
     public let date: Date
 
     /// Creates a geographic location at a specific time for solar calculations.
@@ -184,6 +237,14 @@ public struct View: Sendable {
 
     // MARK: - Intermediate Calculations
 
+    /// Intermediate calculation steps exposed for debugging and educational purposes.
+    ///
+    /// The properties in this section are intermediate values computed during solar position calculations.
+    /// While they are made public for transparency and educational use, most applications should use
+    /// the primary results (azimuth, elevation, rise, noon, set) instead. These intermediate values
+    /// include orbital parameters, coordinate transformations, and time calculations that may be useful
+    /// for understanding the algorithm or debugging custom extensions.
+
     /// The Sun's mean anomaly at the given date.
     ///
     /// Mean anomaly is the angle from perihelion (closest point to Earth) along the Sun's mean orbit,
@@ -243,7 +304,7 @@ public struct View: Sendable {
         return View.equationOfTimeCoefficient1 * sin(m) + View.equationOfTimeCoefficient2 * sin(2 * l)
     }
 
-    // MARK: - Solar Events
+    // MARK: - Internal Calculations
 
     /// The View at solar noon (sun at highest elevation) for this location and date.
     ///
@@ -393,6 +454,63 @@ public struct View: Sendable {
         return ha < 180 ? ha : ha - 360
     }
 
+    // MARK: - Solar Events (Sunrise/Noon/Sunset)
+
+    /// Time of sunrise for this location and date.
+    ///
+    /// Calculates when the Sun's upper edge appears to cross the horizon, accounting for atmospheric refraction
+    /// (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset of -0.83°
+    /// means sunrise occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
+    ///
+    /// **Accuracy**: Typically within ±2 minutes of actual sunrise time for mid-latitude locations.
+    ///
+    /// **Warning**: Returns an invalid date when the Sun doesn't rise (polar night). Always check `hasSunriseSunset`
+    /// before using this property in polar regions.
+    ///
+    /// - Returns: The Date and time of sunrise in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var rise: Date {
+        let noonView = solarTransit
+        let ht = noonView.horizonHourAngle
+        return self.atJulianDate(noonView.julianDate - ht / 360).date
+    }
+
+    /// Time of solar noon (when the Sun reaches its highest elevation) for this location and date.
+    ///
+    /// Solar noon is the moment when the Sun crosses the local meridian, reaching its maximum elevation for the day.
+    /// This typically doesn't coincide with 12:00 clock time due to the equation of time (up to ±16 minutes variation)
+    /// and longitude offset from the time zone's central meridian.
+    ///
+    /// **Accuracy**: Typically within ±1 minute of actual solar noon.
+    ///
+    /// - Returns: The Date and time of solar noon in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var noon: Date {
+        return solarTransit.date
+    }
+
+    /// Time of sunset for this location and date.
+    ///
+    /// Calculates when the Sun's upper edge appears to disappear below the horizon, accounting for atmospheric
+    /// refraction (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset
+    /// of -0.83° means sunset occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
+    ///
+    /// **Accuracy**: Typically within ±2 minutes of actual sunset time for mid-latitude locations.
+    ///
+    /// **Warning**: Returns an invalid date when the Sun doesn't set (midnight sun). Always check `hasSunriseSunset`
+    /// before using this property in polar regions.
+    ///
+    /// - Returns: The Date and time of sunset in the local time zone.
+    ///
+    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
+    public var set: Date {
+        let noonView = solarTransit
+        let ht = noonView.horizonHourAngle
+        return self.atJulianDate(noonView.julianDate + ht / 360).date
+    }
+
     // MARK: - Primary Solar Position
 
     /// The Sun's azimuth at the observer's location.
@@ -450,60 +568,4 @@ public struct View: Sendable {
         return radiansToDegrees(elevationRadians)
     }
 
-    // MARK: - Solar Events
-
-    /// Time of sunrise for this location and date.
-    ///
-    /// Calculates when the Sun's upper edge appears to cross the horizon, accounting for atmospheric refraction
-    /// (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset of -0.83°
-    /// means sunrise occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
-    ///
-    /// **Accuracy**: Typically within ±2 minutes of actual sunrise time for mid-latitude locations.
-    ///
-    /// **Warning**: Returns an invalid date when the Sun doesn't rise (polar night). Always check `hasSunriseSunset`
-    /// before using this property in polar regions.
-    ///
-    /// - Returns: The Date and time of sunrise in the local time zone.
-    ///
-    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
-    public var rise: Date {
-        let noonView = solarTransit
-        let ht = noonView.horizonHourAngle
-        return self.atJulianDate(noonView.julianDate - ht / 360).date
-    }
-
-    /// Time of solar noon (when the Sun reaches its highest elevation) for this location and date.
-    ///
-    /// Solar noon is the moment when the Sun crosses the local meridian, reaching its maximum elevation for the day.
-    /// This typically doesn't coincide with 12:00 clock time due to the equation of time (up to ±16 minutes variation)
-    /// and longitude offset from the time zone's central meridian.
-    ///
-    /// **Accuracy**: Typically within ±1 minute of actual solar noon.
-    ///
-    /// - Returns: The Date and time of solar noon in the local time zone.
-    ///
-    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
-    public var noon: Date {
-        return solarTransit.date
-    }
-
-    /// Time of sunset for this location and date.
-    ///
-    /// Calculates when the Sun's upper edge appears to disappear below the horizon, accounting for atmospheric
-    /// refraction (approximately 0.57°) and the Sun's angular diameter (approximately 0.27°). The combined offset
-    /// of -0.83° means sunset occurs when the Sun's geometric center is about 0.83° below the geometric horizon.
-    ///
-    /// **Accuracy**: Typically within ±2 minutes of actual sunset time for mid-latitude locations.
-    ///
-    /// **Warning**: Returns an invalid date when the Sun doesn't set (midnight sun). Always check `hasSunriseSunset`
-    /// before using this property in polar regions.
-    ///
-    /// - Returns: The Date and time of sunset in the local time zone.
-    ///
-    /// Reference: https://www.aa.quae.nl/en/reken/zonpositie.html (section 6)
-    public var set: Date {
-        let noonView = solarTransit
-        let ht = noonView.horizonHourAngle
-        return self.atJulianDate(noonView.julianDate + ht / 360).date
-    }
 }
